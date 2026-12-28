@@ -520,7 +520,7 @@ def _unpriced_priorities(route: EffectiveRoute, facts: RouteFacts,
         evidence = facts.price_evidence.get(uid)
         source = evidence.get("source") if evidence is not None else None
         observed_at = evidence.get("observed_at") if evidence is not None else None
-        verified = (source == "observed" and type(observed_at) in {int, float}
+        verified = (source in {"observed", "game_export"} and type(observed_at) in {int, float}
                     and 0 <= observed_at <= facts.now)
         fixed_unlock = source == "catalog_estimate" and upgrade.unlock
         if type(price) is not int or price < 0 or not (verified or fixed_unlock):

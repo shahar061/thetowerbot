@@ -1321,7 +1321,7 @@ ignored `web/static/` output when it is missing or stale, then starts the bot.
 Node and npm are therefore required on a machine that runs the dashboard, but
 the launcher installs the locked UI dependencies when they are absent.
 
-## Official game export reporting
+## Official game export
 
 Account reporting uses the game's `tool_export.json` for labs, permanent Workshop
 levels, Cards, completed battle reports, tracker telemetry and account changes.
@@ -1346,6 +1346,13 @@ The tracker can show a clearly marked wave estimate from compatible consecutive
 exports, for up to five minutes; it stops estimating when the source is offline,
 stale or changes run. Effective game-time rate is an average, not selected speed.
 Export observations never authorize spending or replace live action checks.
+
+Workshop planning does use the export. When the file is newer than the last screen
+reading, its permanent levels decide what is owned, what is maxed and what the next
+level costs, and its coins set the planned balance. The buyer still reads the live
+row, price and balance before every tap. Prices are left to the screen for a category
+whose Workshop discount lab has been researched, and all levels are ignored when any
+of them is higher than the catalog allows.
 
 Indexed reporting names use the pinned community SDK mapping attributed in
 `third_party/game-export-sdk/`. Unknown positions remain unknown, rather than

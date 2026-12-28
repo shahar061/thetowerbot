@@ -779,7 +779,8 @@ def evaluate_program(route: Any, facts: Any, pending: Any, lane: str) -> Any:
         timestamp = evidence.get('observed_at')
         # An observed Workshop quote stays current only while the price memory
         # proves its account, purchase offset and discount signature unchanged.
-        return (evidence.get('source') == 'observed' and type(timestamp) in {int, float}
+        # An exported level prices its next rung exactly.
+        return (evidence.get('source') in {'observed', 'game_export'} and type(timestamp) in {int, float}
                 and math.isfinite(timestamp) and 0 <= timestamp <= facts.now)
 
     def observe_prices(identity: str, ids: list[str]) -> _Choice | None:

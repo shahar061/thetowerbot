@@ -49,7 +49,7 @@ export type RerollCandidate = { name: string; endpoint: string; state: string };
 export type RerollPlan = { account_id: string; stage: string; goal: string; state: string;
   item: string | null; price: number | null; wallet_coins: number | null;
   lifetime_coins: number | null; reason: string; observed_at: number;
-  upgrade_id?: string | null; price_source?: "observed" | "catalog_estimate" | null;
+  upgrade_id?: string | null; price_source?: "observed" | "catalog_estimate" | "game_export" | null;
   confirmed_purchases?: Record<string, number>;
   projection_note?: string | null;
   next_purchases?: { account_id: string; position: number; upgrade_id: string;
