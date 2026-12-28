@@ -138,7 +138,7 @@ class FloatingGemClaim:
         self._scans += 1
         after = self._read(screen, anchor)
 
-        if self._before is not None and after is not None and after > self._before:
+        if self._before is not None and after is not None and 0 < after - self._before <= config.FLOATING_GEM_MAX_RISE:
             self._bus.publish(
                 events.FloatingGemClaimed(
                     point=self._point or (0, 0),

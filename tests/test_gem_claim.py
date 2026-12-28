@@ -267,6 +267,15 @@ def test_tries_again_once_the_cooldown_after_a_failure_expires():
     assert len(device.taps) == taps_before + 1
 
 
+def test_a_misread_counter_is_not_booked_as_gems():
+    device = FakeDevice()
+    claimer, bus = claim([4285, 428553, 428553, 428553], [SIGHTING, None, None, None])
+    for scan in range(4):
+        observe(claimer, device, now=float(scan))
+    assert bus.of(events.FloatingGemClaimed) == []
+    assert len(bus.of(events.ClaimUncertain)) == 1
+
+
 # -- the strategy's limits --------------------------------------------------
 
 
