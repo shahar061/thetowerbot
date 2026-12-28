@@ -447,6 +447,17 @@ def test_a_route_without_rules_keeps_no_jar_and_the_whole_limit(tmp_path: Path) 
     assert not (progress.root / "lab-coin-jar.json").exists()
 
 
+def test_a_kept_amount_limits_the_visit_and_the_buyers_own_reserve(tmp_path: Path) -> None:
+    progress = _progress(tmp_path)
+    _rules_route(tmp_path, {"coins": {"workshop_keep_coins": 600}})
+    _bought_once(progress)
+    progress.route_facts = _facts("visit-1")  # type: ignore[method-assign]
+    shopping = progress.shopping_policy(replace(Strategy.from_config().shopping, coin_reserve=0))
+    assert progress._route_evaluation.trace.spend_ceiling == 400
+    assert shopping.coin_reserve == 600
+    assert not (progress.root / "lab-coin-jar.json").exists()
+
+
 def test_save_pct_holds_a_jar_that_workshop_cannot_spend(tmp_path: Path) -> None:
     progress = _progress(tmp_path)
     _rules_route(tmp_path, {"coins": {"lab_share": {"mode": "save_pct", "pct": 20}}})

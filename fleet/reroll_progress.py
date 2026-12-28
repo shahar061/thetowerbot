@@ -684,6 +684,7 @@ class RerollProgress:
                                            facts.visit_id or "", registration.db_path)
                     paused = coin_share.workshop_paused(effective, lab_record, facts.wallet_coins)
                     saving_reason = None
+                jar = coin_share.workshop_hold(effective, jar)
                 facts = replace(facts, lab_coin_jar=jar)
                 self._route_jar = jar
                 route_wallet = facts.wallet_coins
@@ -799,8 +800,11 @@ class RerollProgress:
                     and spent < UTILITY_TARGET_COINS):
                 ceiling = UTILITY_CEILING_COINS - spent
                 budget = ceiling if budget is None else min(budget, ceiling)
+        # The budget came from the menu's wallet. The buyer checks the kept amount
+        # again against the wallet it reads right before each tap.
         return replace(base, workshop=(ShoppingRule(plan.item, plan.category),),
-                       allow_unlocks=True, coin_budget=budget, coin_budget_pct=None)
+                       allow_unlocks=True, coin_budget=budget, coin_budget_pct=None,
+                       coin_reserve=max(base.coin_reserve, rules.coins.workshop_keep_coins))
 
     def await_battle_receipt(self, run_id: int | None, sequence: int | None) -> None:
         """Fence every confirmed modeled tap, including the last in a batch."""

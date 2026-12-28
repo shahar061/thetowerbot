@@ -17,7 +17,7 @@ from fleet.build_route import EffectiveRoute, RouteBaseline
 from fleet.build_route_eval import evaluate_workshop
 from fleet.build_route_preview_facts import load_preview_facts
 from fleet.build_route_store import RouteUnavailable
-from fleet.coin_share import jit_hold, workshop_ceiling
+from fleet.coin_share import jit_hold, workshop_ceiling, workshop_hold
 from fleet.lab_facts import persisted_lab_facts
 from fleet.resource_blocks import evaluate_lab_plan, legacy_lab_blocks
 from game_export import _PERKS
@@ -65,6 +65,7 @@ def _workshop_advice(choice: AccountChoice, root: Path, effective: EffectiveRout
                        if slot.next is not None and slot.next.price is not None
                        and slot.now.state == "idle"]
             paused = bool(pending and (facts.wallet_coins is None or min(pending) > facts.wallet_coins))
+        jar = workshop_hold(effective, jar)
         facts = replace(facts, lab_coin_jar=jar)
         evaluation = evaluate_workshop(effective, facts, None)
         decision = evaluation.decision

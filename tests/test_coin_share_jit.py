@@ -15,7 +15,8 @@ def plan(reserve: int | None, wallet: int | None) -> SavingPlan:
 
 
 def route(limit_pct: int) -> SimpleNamespace:
-    return SimpleNamespace(rules=SimpleNamespace(coins=SimpleNamespace(workshop_spend_limit_pct=limit_pct)))
+    return SimpleNamespace(rules=SimpleNamespace(coins=SimpleNamespace(
+        workshop_spend_limit_pct=limit_pct, workshop_keep_coins=0)))
 
 
 def test_no_saving_holds_nothing() -> None:

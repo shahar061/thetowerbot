@@ -926,6 +926,7 @@ def create_app(
         if _fleet_root() is not None:
             runtime_capabilities.append("account_savings")
             runtime_capabilities.append("general_lab_reserve")
+            runtime_capabilities.append("workshop_keep_coins")
         if telegram_store is not None:
             runtime_capabilities.append("telegram")
 

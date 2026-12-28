@@ -305,3 +305,26 @@ def test_block_programs_use_the_same_ceiling() -> None:
     result = blocks.evaluate_program(program, facts, None, "workshop")
     assert result.trace.spend_ceiling == 70
     assert getattr(result.decision, "upgrade_id", None) != "damage"
+
+
+def test_the_kept_amount_is_a_floor_the_workshop_never_spends() -> None:
+    kept = route(coins={"workshop_keep_coins": 600})
+    assert coin_share.workshop_ceiling(kept, 1000, 200) == 400   # the jar counts toward it
+    assert coin_share.workshop_ceiling(kept, 1000, 700) == 300   # a fuller jar still wins
+    assert coin_share.workshop_ceiling(kept, 500, 0) == 0
+    facts = RouteFacts("a1", "Air_38", "main_menu", 100., 101., best_tier_1_wave=1,
+                       wallet_coins=1000, prices={"damage": 10, "attack_speed": 12},
+                       utility_spent_coins=0, visit_id="v", lab_coin_jar=0)
+    assert evaluate_workshop(kept, facts, None).trace.spend_ceiling == 400
+
+
+def test_a_route_names_the_kept_amount_only_when_it_is_set() -> None:
+    plain = RouteDocument.compatibility().to_dict()
+    assert "workshop_keep_coins" not in json.dumps(plain)
+    plain["baseline"]["rules"]["coins"]["workshop_keep_coins"] = 5_000_000_000
+    saved = RouteDocument.from_dict(plain).to_dict()
+    assert saved["baseline"]["rules"]["coins"]["workshop_keep_coins"] == 5_000_000_000
+    for bad in (-1, 10**18 + 1, True, 1.5):
+        plain["baseline"]["rules"]["coins"]["workshop_keep_coins"] = bad
+        with pytest.raises(ValueError):
+            RouteDocument.from_dict(plain)
