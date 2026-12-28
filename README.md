@@ -625,6 +625,22 @@ separately. Reordering rows is the only control anyone needs: a tab whose
 rows are all disabled is never opened, because there is nothing on it to
 buy.
 
+### Card presets and tournaments
+
+`card_presets` in the bot's settings names one of the game's five card presets
+for `farm`, `push`, `milestone` and `tournament`. Empty, the default, leaves the
+cards alone. Before a fresh BATTLE the bot opens Cards, taps the wanted preset
+only if another one is lit, waits until it is seen lit on two frames, and goes
+home (`card_presets.py`). Nothing else on that page is tapped, so it cannot buy
+a card. After two failed walks the battle starts with the cards as they are.
+
+`enter_tournaments` (on by default) is the switch for the Wednesday and Saturday
+tournaments. A due tournament goes before a farm, push or milestone run, but
+never interrupts one, and only a ticket is ever used. If the main menu does not
+offer it for 12 scans, farming goes on and `GET /api/autopilot` reports
+`not_offered`. Both settings are set with `PATCH /api/control`, and stay when
+the strategy is switched. The switching has not been tried on a live game yet.
+
 ### Cards: collection, plans, and operation limits
 
 Open **Cards** at `/cards/` for the selected running or archived account. Open

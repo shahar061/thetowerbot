@@ -82,3 +82,15 @@ def test_heat_popup_blocks_battle_and_offers_close() -> None:
     assert reading.heat_close is not None
     x, y = reading.heat_close.point
     assert 940 < x < 1020 and 380 < y < 460
+
+
+@pytest.mark.parametrize("name", ["menu_tournament_open", "menu_tournament_no_gem_tile"])
+def test_the_tournament_button_is_found_wherever_the_gem_tile_leaves_it(name: str) -> None:
+    from tournament_screen import scan
+    frame, boxes = recorded(name)
+    button = next(b.rect for b in boxes if b.text == "OPEN")
+    menu = scan(frame, boxes).menu
+    assert menu is not None and menu.point == (button.x + button.w // 2, button.y + button.h // 2)
+    # The same word without the cup above it is some other event's button.
+    frame[button.y - 190:button.y - 10, :250] = 0
+    assert scan(frame, boxes).menu is None

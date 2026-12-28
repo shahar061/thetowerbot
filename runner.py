@@ -224,7 +224,9 @@ class BotRunner:
 
     def tournament_status(self) -> dict[str, Any]:
         with self._lock:
-            return dict(getattr(self._bot, "_tournament_status", {"stage": "idle", "reason": None}))
+            walk = getattr(self._bot, "preset_walk", None)
+            return {**getattr(self._bot, "_tournament_status", {"stage": "idle", "reason": None}),
+                    "cards": walk.snapshot() if walk is not None else None}
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -562,6 +564,8 @@ class BotRunner:
                 raise RunnerError("Collecting stats requires a confirmed main menu", 409)
             if getattr(self._bot, 'card_runtime', None) is not None and self._bot.card_runtime.active:
                 raise RunnerError('A Cards visit owns the menus', 409)
+            if getattr(self._bot, "preset_walk", None) is not None and self._bot.preset_walk.active:
+                raise RunnerError("A card preset switch is walking the menus", 409)
             if getattr(self._bot, "cards_intro", None) is not None and self._bot.cards_intro.active:
                 raise RunnerError("The first Cards visit is already walking the menus", 409)
             if self.visit.active:
@@ -595,6 +599,8 @@ class BotRunner:
                 raise RunnerError("Visiting missions requires a confirmed main menu", 409)
             if getattr(self._bot, 'card_runtime', None) is not None and self._bot.card_runtime.active:
                 raise RunnerError('A Cards visit owns the menus', 409)
+            if getattr(self._bot, "preset_walk", None) is not None and self._bot.preset_walk.active:
+                raise RunnerError("A card preset switch is walking the menus", 409)
             if getattr(self._bot, "cards_intro", None) is not None and self._bot.cards_intro.active:
                 raise RunnerError("The first Cards visit is already walking the menus", 409)
             if self.collection.active:
@@ -630,6 +636,8 @@ class BotRunner:
                 raise RunnerError("Claiming missions requires a confirmed main menu", 409)
             if getattr(self._bot, 'card_runtime', None) is not None and self._bot.card_runtime.active:
                 raise RunnerError('A Cards visit owns the menus', 409)
+            if getattr(self._bot, "preset_walk", None) is not None and self._bot.preset_walk.active:
+                raise RunnerError("A card preset switch is walking the menus", 409)
             if getattr(self._bot, "cards_intro", None) is not None and self._bot.cards_intro.active:
                 raise RunnerError("The first Cards visit is already walking the menus", 409)
             if self.collection.active:
@@ -666,6 +674,8 @@ class BotRunner:
                 raise RunnerError("Claiming milestones requires a confirmed main menu", 409)
             if getattr(self._bot, 'card_runtime', None) is not None and self._bot.card_runtime.active:
                 raise RunnerError('A Cards visit owns the menus', 409)
+            if getattr(self._bot, "preset_walk", None) is not None and self._bot.preset_walk.active:
+                raise RunnerError("A card preset switch is walking the menus", 409)
             if getattr(self._bot, "cards_intro", None) is not None and self._bot.cards_intro.active:
                 raise RunnerError("The first Cards visit is already walking the menus", 409)
             if self.collection.active:
