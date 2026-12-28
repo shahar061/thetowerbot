@@ -1930,3 +1930,45 @@ def test_single_buy_goal_save_for_records_a_one_row_table() -> None:
     result = blocks.evaluate_program(route([goal]), poor, None, 'workshop')
     assert result.decision.state == 'save_coins'
     assert [(row.upgrade_id, row.chosen, row.price) for row in result.trace.candidates] == [('thorns', True, 100)]
+
+
+def test_a_stop_level_counts_the_level_in_the_game_not_the_bots_own_buys() -> None:
+    program = [pool(stop_levels={'damage': 10})]
+    def pick(**levels: int) -> str | None:
+        sample = replace(facts(), workshop_levels=levels, confirmed_purchases={'damage': 3})
+        decision = blocks.evaluate_program(route(program), sample, None, 'workshop').decision
+        return decision and decision.upgrade_id
+    assert pick(damage=9) == 'damage'
+    assert pick(damage=10) == 'attack_speed'
+    assert pick() == 'attack_speed'  # An unknown level is never bought past its stop.
+
+
+def test_a_chain_of_saving_goals_never_skips_to_a_cheaper_row() -> None:
+    def goal(uid: str, **extra: Any) -> dict[str, Any]:
+        return {'id': f'save.{uid}', 'type': 'save_for', 'hold': True, 'goal': [
+            {'id': f'row.{uid}', 'type': 'pool', 'upgrade_ids': [uid], 'selection': 'priority', **extra}]}
+    program = blocks.validate_program([goal('attack_speed', stop_levels={'attack_speed': 5}), goal('damage')], 'workshop')
+    short = replace(facts(), wallet_coins=80, workshop_levels={'attack_speed': 4})
+    waiting = blocks.evaluate_program(route(program), short, None, 'workshop').decision
+    assert (waiting.state, waiting.upgrade_id, waiting.price) == ('save_coins', 'attack_speed', 81)
+    done = blocks.evaluate_program(route(program), replace(short, workshop_levels={'attack_speed': 5}), None, 'workshop').decision
+    assert (done.state, done.upgrade_id) == ('buy', 'damage')
+
+
+@pytest.mark.parametrize('stops', [{'health': 5}, {'damage': 0}, {'damage': True}, [5]])
+def test_stop_levels_are_checked(stops: Any) -> None:
+    with pytest.raises(ValueError):
+        blocks.validate_program([pool(stop_levels=stops)], 'workshop')
+    with pytest.raises(ValueError):
+        blocks.validate_program([pool(stop_levels={'damage': 5})], 'battle')
+
+
+def test_low_health_changes_what_is_bought_and_unread_health_does_not() -> None:
+    program = blocks.validate_program([when('battle_health_pct', 'lt', 75)], 'battle')
+    def pick(health: float | None, most: float | None) -> str:
+        sample = replace(battle_facts(), battle_health=health, battle_max_health=most)
+        return blocks.evaluate_program(route(program), sample, None, 'battle').decision.upgrade_id
+    assert pick(74.0, 100.0) == 'defense_absolute'
+    assert [pick(75.0, 100.0), pick(None, 100.0), pick(10.0, None), pick(10.0, 0.0)] == ['health'] * 4
+    with pytest.raises(ValueError):
+        blocks.validate_program([when('battle_health_pct', 'lt', 75)], 'workshop')

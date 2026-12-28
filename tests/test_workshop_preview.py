@@ -117,3 +117,30 @@ def test_enhancement_rules_open_in_the_order_of_their_price() -> None:
     for rows in enhancements.catalog()["tracks"].values():
         assert len(rows) == 6
         assert [row["after_coins"] for row in rows] == sorted(row["after_coins"] for row in rows)
+
+
+def _draft(order: list[str], **stops: int) -> dict:
+    baseline = RouteDocument.compatibility().baseline.to_dict()
+    baseline["workshop"].update(mode="blocks", blocks=[
+        {"id": f"save.{uid}", "type": "save_for", "hold": True, "goal": [
+            {"id": f"row.{uid}", "type": "pool", "upgrade_ids": [uid], "selection": "priority",
+             **({"stop_levels": {uid: stops[uid]}} if uid in stops else {})}]} for uid in order])
+    return baseline
+
+
+def test_a_draft_is_forecast_up_to_its_stop_level_and_nothing_is_saved(client: TestClient, tmp_path: Path) -> None:
+    def files() -> dict[Path, bytes]:
+        return {path: path.read_bytes() for path in tmp_path.rglob("*")
+                if path.is_file() and not path.name.endswith(("-shm", "-wal"))}
+    before = files()
+    answer = client.post("/api/account/workshop/draft", json={"baseline": _draft(["damage", "critical_factor"], damage=8)})
+    assert answer.status_code == 200, answer.text
+    buys = [(row["id"], row["to_level"]) for row in answer.json()["next"]["buys"]]
+    assert buys[0] == ("damage", 8)
+    assert files() == before
+
+
+def test_a_draft_the_bot_cannot_use_is_refused(client: TestClient) -> None:
+    draft = _draft(["damage"])
+    draft["workshop"]["blocks"][0]["type"] = "nonsense"
+    assert client.post("/api/account/workshop/draft", json={"baseline": draft}).status_code == 422
