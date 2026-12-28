@@ -602,6 +602,62 @@ class GemCollector:
 
 
 @dataclass(frozen=True)
+class RunPlan:
+    """Where to farm, and when to do something else. See run_clock.py.
+
+    Days are 0 (Monday) to 6; no days means never. Hours are this computer's
+    own time. A run under way is never cut short: what is due comes after it.
+    """
+
+    farm_tier: int | None = None
+    push_days: tuple[int, ...] = ()
+    push_hour: int = 20
+    milestone_days: tuple[int, ...] = ()
+    milestone_hour: int = 20
+    rest_from: int | None = None
+    rest_until: int | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("push_days", "milestone_days"):
+            days = getattr(self, name)
+            if not isinstance(days, (list, tuple)) or any(type(day) is not int or not 0 <= day <= 6 for day in days):
+                raise ControlError(name, f"{name} must be a list of days from 0 (Monday) to 6")
+            object.__setattr__(self, name, tuple(sorted(set(days))))
+        for name in ("push_hour", "milestone_hour", "rest_from", "rest_until"):
+            hour = getattr(self, name)
+            if not (hour is None and name.startswith("rest")) and (type(hour) is not int or not 0 <= hour <= 23):
+                raise ControlError(name, f"{name} must be an hour from 0 to 23")
+        if (self.rest_from is None) != (self.rest_until is None) or (
+                self.rest_from is not None and self.rest_from == self.rest_until):
+            raise ControlError("rest_until", "rest hours need a start and a different end")
+        if self.farm_tier is not None and (type(self.farm_tier) is not int or not 1 <= self.farm_tier <= 99):
+            raise ControlError("farm_tier", "farm_tier must be null or a whole number from 1 to 99")
+
+    def when(self, kind: str) -> tuple[tuple[int, ...], int]:
+        return (self.push_days, self.push_hour) if kind == "push" else (self.milestone_days, self.milestone_hour)
+
+    def rests_at(self, hour: int) -> bool:
+        if self.rest_from is None or self.rest_until is None:
+            return False
+        if self.rest_from < self.rest_until:
+            return self.rest_from <= hour < self.rest_until
+        return hour >= self.rest_from or hour < self.rest_until
+
+    def to_dict(self) -> dict[str, Any]:
+        return {**dataclasses.asdict(self), "push_days": list(self.push_days), "milestone_days": list(self.milestone_days)}
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> RunPlan:
+        if not isinstance(raw, Mapping):
+            raise ControlError("runs", f"runs must be a mapping, not {type(raw).__name__!r}")
+        known = {f.name for f in dataclasses.fields(cls)}
+        for key in raw:
+            if key not in known:
+                raise ControlError(str(key), f"unknown runs field {key!r}")
+        return cls(**raw)
+
+
+@dataclass(frozen=True)
 class TierPromotion:
     """When to leave a tier: the best wave it must reach first, per tier.
 
@@ -678,6 +734,7 @@ _STRATEGY_TYPES["shopping"] = (Shopping,)
 _STRATEGY_TYPES["autopilot"] = (AutopilotPolicy,)
 _STRATEGY_TYPES["claims"] = (Claims,)
 _STRATEGY_TYPES["gems"] = (GemCollector,)
+_STRATEGY_TYPES["runs"] = (RunPlan,)
 _STRATEGY_TYPES["tier_promotion"] = (TierPromotion,)
 _STRATEGY_TYPES["cards"] = (CardProgram,)
 
@@ -736,6 +793,7 @@ class Strategy:
     # this existed loads and behaves identically.
     claims: Claims = Claims()
     gems: GemCollector = GemCollector()
+    runs: RunPlan = RunPlan()
     # Per-tier best wave that moves the bot up a tier. Empty by default, so
     # a profile that has not set one stays on the tier it plays.
     tier_promotion: TierPromotion = TierPromotion()
@@ -891,6 +949,8 @@ class Strategy:
         # and a profile nobody changed must stay loadable there.
         if self.gems != GemCollector():
             result["gems"] = self.gems.to_dict()
+        if self.runs != RunPlan():
+            result["runs"] = self.runs.to_dict()
         if self.cards is not None:
             result["cards"] = self.cards.model_dump(mode="json")
         return result
@@ -929,6 +989,7 @@ class Strategy:
             raise ControlError("tournament." + exc.field, str(exc)) from None
         claims = Claims.from_dict(raw["claims"]) if "claims" in raw else Claims()
         gems = GemCollector.from_dict(raw["gems"]) if "gems" in raw else GemCollector()
+        runs = RunPlan.from_dict(raw["runs"]) if "runs" in raw else RunPlan()
         tier_promotion = (
             TierPromotion.from_dict(raw["tier_promotion"])
             if "tier_promotion" in raw
@@ -938,7 +999,7 @@ class Strategy:
         values = {
             k: raw[k]
             for k in raw
-            if k not in ("actions", "shopping", "autopilot", "claims", "gems", "tier_promotion", "cards", "tournament")
+            if k not in ("actions", "shopping", "autopilot", "claims", "gems", "runs", "tier_promotion", "cards", "tournament")
         }
         cards = None
         if raw.get("cards") is not None:
@@ -953,6 +1014,7 @@ class Strategy:
                 autopilot=autopilot,
                 claims=claims,
                 gems=gems,
+                runs=runs,
                 tier_promotion=tier_promotion,
                 cards=cards,
                 tournament=tournament,
@@ -973,7 +1035,7 @@ class Strategy:
         The validate-and-merge half of Controls.apply(): unlike from_dict(),
         which parses a whole document and rejects anything it does not
         recognise, this ignores keys outside PATCHABLE_FIELDS, "actions",
-        "shopping", "claims", "gems" and "autopilot" rather than erroring on them -
+        "shopping", "claims", "gems", "runs" and "autopilot" rather than erroring on them -
         Controls.apply() feeds it
         session state (like `paused`) that this type deliberately does not
         own, and that is not a typo to reject, just a field for someone else.
@@ -997,7 +1059,7 @@ class Strategy:
                 updates["autopilot"] = AutopilotPolicy.from_dict(patch["autopilot"])
             except PolicyError as exc:
                 raise ControlError(exc.field, str(exc)) from None
-        for key, section in (("claims", Claims), ("gems", GemCollector)):
+        for key, section in (("claims", Claims), ("gems", GemCollector), ("runs", RunPlan)):
             if key in patch:
                 if not isinstance(patch[key], Mapping):
                     raise ControlError(key, f"{key} must be a mapping")

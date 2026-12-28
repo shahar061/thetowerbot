@@ -256,6 +256,13 @@ class ControlPatch(BaseModel):
         return value
 
 
+class NextRun(BaseModel):
+    """A wish for once, unlike the plan in the strategy. Absent means as it was."""
+
+    wish: Literal["farm", "push", "milestone"] | None = None
+    stop: StrictBool | None = None
+
+
 class AutopilotCommand(BaseModel):
     action: Literal["buy", "category", "scan"]
     category: Literal["ATTACK", "DEFENSE", "UTILITY"] | None = None
@@ -665,6 +672,17 @@ def create_app(
         except RunnerError as exc:
             raise HTTPException(exc.status_code, str(exc)) from None
 
+    @app.post("/api/runs/next")
+    def plan_next_run(body: NextRun) -> dict[str, Any]:
+        """Make the next run a push or milestone run once, or start none after this one."""
+        request = getattr(runner, "plan_run", None)
+        if request is None:
+            raise HTTPException(412, "This backend cannot plan runs")
+        try:
+            return request(wish=body.wish, stop=body.stop)
+        except RunnerError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from None
+
     @app.post("/api/missions/claim")
     def claim_missions() -> dict[str, Any]:
         """Arm one Home -> Missions -> claim -> Home walk.
@@ -920,6 +938,7 @@ def create_app(
             runtime_capabilities.append("autopilot")
         runtime_capabilities.append("advisor")
         runtime_capabilities.append("gem_collector")
+        runtime_capabilities.append("run_plan")
         if strategy_service is not None:
             runtime_capabilities.append("strategy_studio")
         if fleet is not None:

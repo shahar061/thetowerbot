@@ -242,6 +242,9 @@ class BotRunner:
             push_runs = getattr(self._bot, 'push_runs', None)
             if push_runs is not None:
                 status['push_runs'] = push_runs.snapshot()
+            run_clock = getattr(self._bot, 'run_clock', None)
+            if run_clock is not None:
+                status['run_plan'] = run_clock.snapshot(self._controls.snapshot().strategy.runs, time.time())
             return status
 
     def configure_strategy_studio(self, *, root: Path, state_dir: Path, db_path: Path) -> None:
@@ -606,6 +609,15 @@ class BotRunner:
             if not self.visit.request():
                 raise RunnerError("A missions visit is already running", 409)
             return self.visit.snapshot()
+
+    def plan_run(self, *, wish: str | None, stop: bool | None) -> dict[str, Any]:
+        """One wish for the next run, or for no next run at all."""
+        with self._lock:
+            clock = getattr(self._bot, 'run_clock', None)
+            if not self._running_locked() or clock is None:
+                raise RunnerError("Start the bot before planning its next run", 409)
+            clock.ask(wish=wish, stop=stop)
+            return clock.snapshot(self._controls.snapshot().strategy.runs, time.time())
 
     def request_missions_claim(self) -> dict[str, Any]:
         """Arm one Home -> Missions -> claim -> Home walk.
