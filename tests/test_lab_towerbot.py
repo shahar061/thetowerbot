@@ -76,6 +76,7 @@ def bot(planned: LabAction | None, *, plan: Any = None, options: LabVisitOptions
     instance._lab_unavailable = {}
     instance._lab_picker_failures = {}
     instance.holds = Holds(None, "account")
+    instance.strategy_execution = None
     return instance
 
 

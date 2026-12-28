@@ -6,7 +6,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 import config
-import events
 from autopilot import AutopilotState
 from events import EventBus
 from holds import Holds
@@ -112,7 +111,7 @@ def test_a_hold_closes_a_visit_before_its_next_buy(bot_on_main_menu):
     bot.holds.set("workshop", mode="hold")
     for _ in range(3):
         bot.run_once()
-    assert not [event for event in bot.bus.published if isinstance(event, events.PurchasePlanned)]
+    assert not bot.shopping.active and not [e for e in bot.bus.published if e.type == "Purchased"]
     assert bot._without_held(a_policy()).workshop == ()
 
 
