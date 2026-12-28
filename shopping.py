@@ -868,7 +868,10 @@ class ShoppingSession:
 
         # An expanded quantity picker hides the category heading. Normalize
         # before waiting for that heading, including on a resumed visit.
-        if self._pending is None and not self._ensure_workshop_single(screen, device, shopping):
+        # Ultimate Upgrades, which the game may open on, has no such control:
+        # the category's own tab comes first there.
+        if self._pending is None and not _heading_names(screen, "ULTIMATE") \
+                and not self._ensure_workshop_single(screen, device, shopping):
             return False
         category = self._categories[0]
         rows = [r for r in shopping.rows_for(category) if r.name not in self._exhausted]

@@ -239,6 +239,19 @@ def test_visit_handles_open_picker_before_waiting_for_category_heading(
     assert session._pending is None
 
 
+def test_a_visit_that_opens_on_ultimate_upgrades_goes_to_its_own_tab(
+        session: shopping_mod.ShoppingSession) -> None:
+    """That page has no buy quantity to read; a live visit gave up over it."""
+    policy = a_policy(armed=True, workshop=(ShoppingRule('Health', 'DEFENSE'),))
+    device = FakeDevice()
+    session.begin(policy, run_count=1)
+    session._step = shopping_mod.Step.OPEN_TAB
+    for _ in range(2):  # The page may still be there on the next look.
+        session._open_tab(SimpleNamespace(page='WORKSHOP'), frame('menu_workshop_ultimate'), device, policy)
+    assert device.taps == [(405, 2146)] * 2
+    assert session.active and not session._bus.of_type('PurchaseSkipped')
+
+
 def frame(name: str):
     img = cv2.imread(str(FIXTURES / f"{name}.png"), cv2.IMREAD_COLOR)
     assert img is not None, f"missing fixture: {name}.png"
