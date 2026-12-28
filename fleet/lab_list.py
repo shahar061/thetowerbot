@@ -278,7 +278,7 @@ def _evaluate_slots(route: Any, facts: LabFacts,
             continue
         own = now.research_id if now.state == "researching" else None
         elsewhere = ((ctx.unavailable - {own})
-                    | (facts.starter.blocked_labs() if facts.starter else frozenset()))
+                    | (facts.starter.blocked_labs(facts.now) if facts.starter else frozenset()))
         why: list[str] = []
         target, entry = _target(slot, entries, facts, ctx, elsewhere, claimed, wallet,
                                 rate, _hours_until(now, facts.now), rules, why)
