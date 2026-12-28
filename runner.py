@@ -247,6 +247,9 @@ class BotRunner:
             run_clock = getattr(self._bot, 'run_clock', None)
             if run_clock is not None:
                 status['run_plan'] = run_clock.snapshot(self._controls.snapshot().strategy.runs, time.time())
+            holds = getattr(self._bot, 'holds', None)
+            if holds is not None:
+                status['holds'] = holds.snapshot()
             return status
 
     def configure_strategy_studio(self, *, root: Path, state_dir: Path, db_path: Path) -> None:
@@ -624,6 +627,15 @@ class BotRunner:
                 raise RunnerError("Start the bot before planning its next run", 409)
             clock.ask(wish=wish, stop=stop)
             return clock.snapshot(self._controls.snapshot().strategy.runs, time.time())
+
+    def hold_area(self, area: str, **wants: Any) -> dict[str, Any]:
+        """Keep the bot out of the Workshop, labs or cards, or let it back in."""
+        with self._lock:
+            holds = getattr(self._bot, 'holds', None)
+            if not self._running_locked() or holds is None:
+                raise RunnerError("Start the bot before holding a part of it", 409)
+            holds.set(area, **wants)
+            return holds.snapshot()
 
     def request_missions_claim(self) -> dict[str, Any]:
         """Arm one Home -> Missions -> claim -> Home walk.

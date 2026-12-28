@@ -12,6 +12,7 @@ import pytest
 
 import events
 from fleet.resource_blocks import LabAction, LabFacts, evaluate_lab_plan
+from holds import Holds
 from lab_plan import LabDecision, LabVisitOptions
 from lab_visit import LabVisit
 from tests.conftest import _RecordingBus
@@ -74,6 +75,7 @@ def bot(planned: LabAction | None, *, plan: Any = None, options: LabVisitOptions
     instance._lab_action_last = None
     instance._lab_unavailable = {}
     instance._lab_picker_failures = {}
+    instance.holds = Holds(None, "account")
     return instance
 
 

@@ -6,6 +6,7 @@ methods. Capture provenance and the existing guarded device remain authoritative
 from __future__ import annotations
 
 from dataclasses import asdict, replace
+from collections.abc import Callable
 import hashlib
 import json
 import threading
@@ -39,6 +40,7 @@ class CardRuntime:
         self._visit_id = self.store.current_visit() or 'cards:' + uuid4().hex
         self._view: Any | None = None
         self.reason: str | None = None
+        self.held: Callable[[], bool] = lambda: False  # See holds.py.
         self.visit = CardVisit(self.store, bot.shopping.journal,
             adapter=CaptureCardAdapter(bot.templates), observe=self.account.observe_cards,
             observe_balance=self.account.observe_balance,
@@ -323,6 +325,12 @@ class CardRuntime:
                 if not opportunity:
                     return False
                 pending = self._admissible_pending(context)
+                if self.held():
+                    # A person keeps Cards closed. Only what a person asked for goes on.
+                    pending = tuple(op for op in pending if op.command.source == 'manual')
+                    if not pending:
+                        self.reason = 'held'
+                        return False
                 op = next((op for op in pending if op.command.source == 'manual'), None)
                 op = op or next(iter(pending), None)
                 if op is None:
@@ -356,7 +364,10 @@ class CardRuntime:
         context = self.context()
         if context is None or context.paused or not context.armed:
             return False
-        if self._admissible_pending(context):
+        pending = self._admissible_pending(context)
+        if self.held():
+            return any(op.command.source == 'manual' for op in pending)
+        if pending:
             return True
         return plan_cards(context.model_copy(update={'in_run': False})).kind in ('refresh', 'buy', 'slot', 'apply')
 
