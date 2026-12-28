@@ -178,7 +178,10 @@ def parse_frame(
         raw_name = " ".join(labels)
         if not raw_name:
             continue
-        entry = upgrades.resolve(raw_name, category)
+        # The Workshop's Enhance view names its rows "Health +". Matching drops
+        # the plus, and an enhancement must never be bought as the upgrade.
+        enhancement = context == "workshop" and raw_name.rstrip().endswith("+")
+        entry = None if enhancement else upgrades.resolve(raw_name, category)
         price_boxes = [b for b in inside if price_number(b.text) is not None
                        and b.rect.y >= rect.y + rect.h * config.TILE_PRICE_TOP_FRACTION]
         price_box = max(price_boxes, key=lambda b: b.rect.y, default=None)
@@ -203,7 +206,7 @@ def parse_frame(
                 b.confidence < .9 and price_number(b.text) is not None
                 and b.rect.y >= rect.y + rect.h * config.TILE_PRICE_TOP_FRACTION)]
         rows.append(ObservedUpgrade(
-            entry.id if entry else "discovered:" + tiles.normalise(raw_name),
+            entry.id if entry else "discovered:" + tiles.normalise(raw_name) + "+" * enhancement,
             entry.name if entry else raw_name, category, context, value, price, status, now,
             rect, (price_box.rect.x + price_box.rect.w // 2,
                    price_box.rect.y + price_box.rect.h // 2) if entry and price_box and price is not None else None,
