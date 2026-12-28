@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Callable
 from uuid import uuid4
 
+from fleet.coin_share import share_of_total
 from fleet.dashboard import FleetPolicy
 
 logger = logging.getLogger(__name__)
@@ -482,6 +483,9 @@ class FleetSetupService:
                             db_path=registration.db_path,
                             now=facts.now if facts.now is not None else time.time())
                         proposed_facts = replace(facts, lab_coin_jar=jar)
+                    elif proposed_effective.rules.coins.lab_share.mode == "total_pct":
+                        proposed_facts = replace(facts, lab_coin_jar=share_of_total(
+                            proposed_effective, facts.lab_coin_jar, facts.wallet_coins))
                     proposed = evaluate(proposed_effective, proposed_facts, None)
                 else:
                     facts = RouteFacts(account_id, worker_root.name)

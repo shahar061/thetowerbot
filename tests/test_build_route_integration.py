@@ -499,6 +499,19 @@ def test_general_reserve_run_income_protects_workshop_without_an_automated_lab(t
     assert progress._route_evaluation.trace.spend_ceiling == 750
 
 
+def test_a_share_of_all_coins_is_left_visit_after_visit(tmp_path: Path) -> None:
+    progress = _progress(tmp_path)
+    _rules_route(tmp_path, {"coins": {"lab_share": {"mode": "total_pct", "pct": 25}}, "labs": {"auto_start": False}})
+    base = Strategy.from_config().shopping
+    # Two visits that buy all they may, with nothing earned in between.
+    for visit, wallet, ceiling in (("a", 1_000, 750), ("a", 600, 350), ("a", 250, 0), ("b", 250, 0), ("c", 450, 200)):
+        progress.route_facts = _facts(visit, wallet=wallet)  # type: ignore[method-assign]
+        progress.shopping_policy(base)
+        assert progress._route_evaluation.trace.spend_ceiling == ceiling
+    progress.note_lab_coin_debit(200, now=3.)
+    assert progress.coin_jar.amount() == 50
+
+
 def test_general_reserve_income_uses_current_account_override_and_stops_on_rebinding(tmp_path: Path) -> None:
     progress = _progress(tmp_path)
     raw = RouteDocument.compatibility().to_dict()

@@ -30,7 +30,7 @@ from concepts import REGISTRY
 from currencies import currency_overview
 from fleet.build_route import EffectiveRoute, RouteDocument, resolve_route
 from fleet.build_route_eval import RouteFacts, evaluate_workshop
-from fleet.coin_share import LabCoinJar, kept_coins, workshop_ceiling, workshop_limit_pct
+from fleet.coin_share import LabCoinJar, kept_coins, share_of_total, workshop_ceiling, workshop_limit_pct
 from fleet.reroll_lifetime import read_lifetime
 from fleet.state_records import ForeignDatabase, read_records
 from fleet.workshop_replay import WorkshopEvidence
@@ -294,7 +294,7 @@ def build_projected_buy(route: EffectiveRoute | None, facts: Mapping[str, Any] |
         return row
     try:
         parsed = RouteFacts(**{k: v for k, v in facts.items() if k in RouteFacts.__dataclass_fields__})
-        parsed = replace(parsed, now=parsed.observed_at, lab_coin_jar=min(max(0, jar), wallet))
+        parsed = replace(parsed, now=parsed.observed_at, lab_coin_jar=min(share_of_total(route, max(0, jar), wallet), wallet))
         evaluation = evaluate_workshop(route, parsed, None)
         decision = evaluation.decision
         if decision is None:
@@ -359,7 +359,7 @@ def build_next_buy(plan: Mapping[str, Any] | None, account_id: str,
 def jar_holds(route: EffectiveRoute | None) -> bool:
     """Whether the lab coin jar holds coins back from Workshop under this route."""
     rules = route.rules if route is not None else None
-    return rules is not None and (rules.coins.lab_share.mode == "reserve_pct"
+    return rules is not None and (rules.coins.lab_share.mode in ("reserve_pct", "total_pct")
         or rules.coins.lab_share.mode == "save_pct" and rules.labs.auto_start)
 
 
@@ -367,7 +367,7 @@ def build_coin_split(route: EffectiveRoute | None, wallet: object, jar: int,
                      target: Mapping[str, Any] | None) -> dict[str, Any]:
     """How the coin wallet splits between the lab jar and the Workshop's budget.
 
-    A general reserve holds regardless of automatic lab starts. The target jar
+    A general reserve or a share of all coins holds regardless of automatic lab starts. The target jar
     holds under save_pct with labs auto-started. Both are clamped to a known
     wallet. The budget is `coin_share.workshop_ceiling`, None while the wallet
     or the route is unknown.
@@ -376,7 +376,7 @@ def build_coin_split(route: EffectiveRoute | None, wallet: object, jar: int,
     coins = int(number) if number is not None and number >= 0 else None
     rules = route.rules if route is not None else None
     saving = jar_holds(route)
-    held = max(0, jar) if saving else 0
+    held = share_of_total(route, max(0, jar), coins) if saving else 0
     keep = kept_coins(route)
     held = max(held, keep)
     if coins is not None:
@@ -663,6 +663,8 @@ def build_account(root: Path, member: Mapping[str, Any], fetch: Callable[..., An
     assignment = route.assignments.get(account["id"]) if route is not None else None
     effective = _effective(route, account["id"], registration.account_id)
     jar, jar_target = LabCoinJar(worker_root, registration.account_id, read_only=True).saved()
+    if effective is not None and effective.rules is not None and effective.rules.coins.lab_share.mode == "total_pct":
+        jar = LabCoinJar(worker_root, registration.account_id, read_only=True).held_of_total(effective)
     held = jar if jar_holds(effective) else 0
     account.update(
         strategy=_section("strategy", build_strategy, assignment,

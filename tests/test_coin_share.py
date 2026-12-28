@@ -328,3 +328,45 @@ def test_a_route_names_the_kept_amount_only_when_it_is_set() -> None:
         plain["baseline"]["rules"]["coins"]["workshop_keep_coins"] = bad
         with pytest.raises(ValueError):
             RouteDocument.from_dict(plain)
+
+
+def total(pct: int = 25) -> Any:
+    return route(coins={"lab_share": {"mode": "total_pct", "pct": pct}}, labs={"auto_start": False})
+
+
+def test_a_share_of_all_coins_grows_with_the_wallet_and_never_shrinks_by_buying(tmp_path: Path) -> None:
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    assert jar.settle(total(), None, 40_000, "v1", 1.) == 10_000
+    assert jar.settle(total(), None, 10_000, "v1", 2.) == 10_000   # Workshop took the rest
+    restarted = coin_share.LabCoinJar(tmp_path, "a1")
+    assert restarted.settle(total(), None, 22_000, "v2", 3.) == 10_000   # 25% of 22,000 is less
+    assert restarted.settle(total(), None, 60_000, "v3", 4.) == 15_000   # held at once
+    assert restarted.settle(total(), None, 60_000, "v3", 5.) == 15_000
+    assert restarted.amount() == 15_000
+    assert restarted.settle(total(), None, None, "v3", 6.) == 15_000
+
+
+def test_labs_use_what_was_kept_for_them(tmp_path: Path) -> None:
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    jar.settle(total(), None, 40_000, "v1", 1.)
+    assert jar.spend(8_000, 2.) == 2_000
+    assert jar.settle(total(), None, 4_000, "v1", 3.) == 2_000
+    assert jar.settle(total(), None, 20_000, "v2", 4.) == 5_000
+
+
+def test_another_share_starts_afresh(tmp_path: Path) -> None:
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    jar.settle(total(75), None, 40_000, "v1", 1.)
+    assert jar.held_of_total(total(25), 40_000) == 10_000
+    assert jar.settle(total(25), None, 40_000, "v1", 2.) == 10_000 == jar.amount()
+    reserve = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}})
+    assert jar.settle(reserve, None, 40_000, "v1", 3.) == 10_000   # it goes on from here
+    assert jar.credit_run(reserve, 1, 4_000, 4.) == 11_000
+    assert jar.settle(total(25), None, 40_000, "v1", 5.) == 10_000
+
+
+def test_one_misread_wallet_does_not_lock_the_workshop_out(tmp_path: Path) -> None:
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    jar.settle(total(), None, 40_000, "v1", 1.)
+    assert jar.settle(total(), None, 40_000_000, "v2", 2.) == 10_000_000
+    assert jar.settle(total(), None, 40_000, "v2", 3.) == 10_000 == jar.amount()

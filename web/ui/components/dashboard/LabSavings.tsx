@@ -131,7 +131,8 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
     }
   }
 
-  const reserveActive = settings?.share_mode === "reserve_pct" || split?.share_mode === "reserve_pct";
+  const goalless = (mode?: string | null): boolean => mode === "reserve_pct" || mode === "total_pct";
+  const reserveActive = goalless(settings?.share_mode) || goalless(split?.share_mode);
   const reserveDraft = draft?.mode === "reserve_pct";
   const target = reserveActive ? null : split?.jar_target;
   const targetPct = target?.price != null && target.price > 0 && split !== null
@@ -161,7 +162,7 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
     {error && <p role="alert" className="break-words text-sm text-danger">{error}</p>}
     {settings?.reason && <p className="text-sm text-muted-foreground">{settings.reason}</p>}
     {settings && !available && !settings.reason && <p className="text-sm text-muted-foreground">Lab savings settings are unavailable for this account.</p>}
-    {settings && available && !settings.auto_start && !reserveActive && !reserveDraft && <p className="rounded-md bg-warn/10 p-3 text-sm text-warn">
+    {settings && available && !settings.auto_start && !reserveActive && !goalless(draft?.mode) && <p className="rounded-md bg-warn/10 p-3 text-sm text-warn">
       Automatic lab starts are paused. Saving settings will not activate the jar until they resume.
     </p>}
     {draft && <>
@@ -171,15 +172,16 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
           <select id={`${id}-mode`} value={draft.mode} onChange={event => edit({ ...draft, mode: event.target.value as LabShareMode })}
             className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm">
             <option value="reserve_pct">General lab reserve</option>
+            <option value="total_pct">Keep a share of all coins</option>
             <option value="save_pct">Save for the next lab</option>
             <option value="when_affordable">Start labs when affordable</option>
             <option value="labs_first">Labs first · pause Workshop while waiting</option>
             <option value="just_in_time" disabled={settings?.share_mode !== "just_in_time"}>Just in time · needs a ranked lab list</option>
           </select>
         </div>
-        {draft.mode === "save_pct" || reserveDraft ? <>
+        {draft.mode === "save_pct" || draft.mode === "total_pct" || reserveDraft ? <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label htmlFor={`${id}-pct`} className="text-sm font-medium">Income saved for labs (%)</label>
+            <label htmlFor={`${id}-pct`} className="text-sm font-medium">{draft.mode === "total_pct" ? "Coins kept for labs (%)" : "Income saved for labs (%)"}</label>
             <input id={`${id}-pct`} type="number" min={5} max={90} step={1} inputMode="numeric" value={draft.pct}
               onChange={event => edit({ ...draft, pct: event.target.value })} aria-invalid={!valid}
               aria-describedby={`${id}-explanation`} className="min-h-11 w-24 rounded-md border bg-background px-3 font-mono text-sm" />
@@ -192,7 +194,9 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
           </div>
           {!valid && <p className="text-xs text-danger">Enter a whole percentage from 5 to 90.</p>}
           <p id={`${id}-explanation`} className="text-xs leading-relaxed text-muted-foreground">
-            {reserveDraft
+            {draft.mode === "total_pct"
+              ? `Workshop leaves ${valid ? `${pct}%` : "a share"} of all your coins, counted from the most you had, so Workshop buys never shrink it. Confirmed lab purchases reduce it.`
+              : reserveDraft
               ? `Set aside ${valid ? `${pct}%` : "a share"} of the coins from each completed run with a known payout, without a named lab goal or savings cap. Savings carry across runs, stay protected from Workshop, and can fund any lab. Confirmed lab purchases reduce the reserve. Saving continues while automatic lab starts are paused.`
               : `The jar sets aside ${valid ? `${pct}%` : "a share"} of new coin income, up to the next lab’s cost. A fresh jar may start from spare coins already in your wallet. Workshop uses its remaining budget.`}
           </p>

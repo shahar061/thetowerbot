@@ -320,6 +320,13 @@ def test_general_reserve_split_holds_without_auto_start_or_named_target() -> Non
     assert split["workshop_budget"] == 2_000
 
 
+def test_a_share_of_all_coins_splits_the_wallet_before_the_first_visit() -> None:
+    split = state_view.build_coin_split(_effective("total_pct", limit=100), 10_000, 0, None)
+    assert (split["jar"], split["workshop_budget"], split["jar_target"]) == (2_500, 7_500, None)
+    kept = state_view.build_coin_split(_effective("total_pct", limit=100), 10_000, 4_000, None)
+    assert (kept["jar"], kept["workshop_budget"]) == (4_000, 6_000)
+
+
 def test_a_new_account_with_zero_runs_has_no_tier_no_best_and_no_upgrades() -> None:
     """Review Focus: a brand-new account has not finished a single run."""
     assert state_view.build_runs([]) == []

@@ -275,7 +275,7 @@ def is_lab_list(labs: LabRoute) -> bool:
     return labs.mode == "blocks" and len(labs.blocks) == 1 and labs.blocks[0].get("type") == "lab_list"
 
 
-LAB_SHARE_MODES = ("when_affordable", "save_pct", "reserve_pct", "labs_first", "just_in_time")
+LAB_SHARE_MODES = ("when_affordable", "save_pct", "reserve_pct", "total_pct", "labs_first", "just_in_time")
 TIERS = ("S+", "S", "A", "B", "C")
 DEFAULT_WINDOW_HOURS: dict[str, int] = {"S+": 72, "S": 24, "A": 12, "B": 4, "C": 0}
 POOL_SELECTIONS = ("cheapest", "ordered", "shortest")
