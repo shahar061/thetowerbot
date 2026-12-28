@@ -30,7 +30,7 @@ from concepts import REGISTRY
 from currencies import currency_overview
 from fleet.build_route import EffectiveRoute, RouteDocument, resolve_route
 from fleet.build_route_eval import RouteFacts, evaluate_workshop
-from fleet.coin_share import LabCoinJar, workshop_ceiling, workshop_limit_pct
+from fleet.coin_share import LabCoinJar, kept_coins, workshop_ceiling, workshop_limit_pct
 from fleet.reroll_lifetime import read_lifetime
 from fleet.state_records import ForeignDatabase, read_records
 from fleet.workshop_replay import WorkshopEvidence
@@ -377,6 +377,8 @@ def build_coin_split(route: EffectiveRoute | None, wallet: object, jar: int,
     rules = route.rules if route is not None else None
     saving = jar_holds(route)
     held = max(0, jar) if saving else 0
+    keep = kept_coins(route)
+    held = max(held, keep)
     if coins is not None:
         held = min(held, coins)
     jar_target = None
@@ -387,7 +389,7 @@ def build_coin_split(route: EffectiveRoute | None, wallet: object, jar: int,
         jar_target = {"lab_id": lab_id, "name": _lab_name(lab_id),
                       "level": level if type(level) is int else None,
                       "price": step.coins if step is not None else None}
-    return {"wallet": coins, "jar": held, "jar_target": jar_target,
+    return {"wallet": coins, "jar": held, "jar_target": jar_target, "keep": keep,
             "share_mode": rules.coins.lab_share.mode if rules is not None else None,
             "share_pct": rules.coins.lab_share.pct if rules is not None else None,
             "workshop_limit_pct": workshop_limit_pct(route) if route is not None else None,

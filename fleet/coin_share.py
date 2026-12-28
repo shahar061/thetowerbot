@@ -38,9 +38,23 @@ def spendable_wallet(wallet: int, jar: int) -> int:
     return max(0, wallet - max(0, jar))
 
 
+def kept_coins(route: Any) -> int:
+    """Coins the strategy always leaves in the wallet, whatever the jar holds."""
+    rules = getattr(route, "rules", None)
+    return rules.coins.workshop_keep_coins if rules is not None else 0
+
+
+def workshop_hold(route: Any, jar: int) -> int:
+    """What Workshop leaves alone: the jar or the kept amount, whichever is more.
+
+    Not their sum: both are coins for labs, so the jar counts toward the amount.
+    """
+    return max(0, jar, kept_coins(route))
+
+
 def workshop_ceiling(route: Any, wallet: int, jar: int) -> int:
-    """(wallet − jar) × Workshop spend limit, never below zero."""
-    return spendable_wallet(wallet, jar) * workshop_limit_pct(route) // 100
+    """(wallet − hold) × Workshop spend limit, never below zero."""
+    return spendable_wallet(wallet, workshop_hold(route, jar)) * workshop_limit_pct(route) // 100
 
 
 def grow_jar(jar: int, wallet: int, price: int, pct: int, earned: int | None = None) -> int:

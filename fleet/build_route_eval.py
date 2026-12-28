@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Mapping
 
 from fleet.build_route import BattleBranch, BattlePhase, EffectiveRoute, is_lab_list
 from fleet.block_steps import BlockStep, CandidateRow
-from fleet.coin_share import spendable_wallet, workshop_ceiling, workshop_limit_pct
+from fleet.coin_share import spendable_wallet, workshop_ceiling, workshop_hold, workshop_limit_pct
 from fleet.reroll_planner import (DRAW_SHARPNESS, RerollDecision, RerollFacts,
                                   _ban_closure, _owned_groups, choose_next)
 import builds
@@ -354,6 +354,7 @@ def select_battle_phase(route: EffectiveRoute, facts: RouteFacts
 def evaluate_workshop(route: EffectiveRoute, facts: RouteFacts,
                       pending: PendingDecision | None) -> RouteEvaluation:
     """Apply hard bans and wallet limits before any Workshop recommendation."""
+    facts = replace(facts, lab_coin_jar=workshop_hold(route, facts.lab_coin_jar))
     if route.workshop.mode == "blocks":
         from fleet.strategy_blocks import evaluate_program
         return evaluate_program(route, facts, pending, "workshop")

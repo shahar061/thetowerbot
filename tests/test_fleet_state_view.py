@@ -288,7 +288,7 @@ def test_the_coin_split_holds_the_save_pct_jar_toward_its_lab_and_budgets_the_re
                                         {"lab_id": "labs.game-speed", "level": 5})
     assert split == {"wallet": 200000, "jar": 79300,
                      "jar_target": {"lab_id": "labs.game-speed", "name": "Game Speed",
-                                    "level": 5, "price": price},
+                                    "level": 5, "price": price}, "keep": 0,
                      "share_mode": "save_pct", "share_pct": 25, "workshop_limit_pct": 50,
                      "workshop_budget": (200000 - 79300) * 50 // 100}
     # A jar never holds more than a known wallet.
