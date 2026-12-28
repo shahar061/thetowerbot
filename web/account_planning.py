@@ -13,11 +13,13 @@ import db
 import lab_catalog
 import upgrades
 from concepts import REGISTRY
-from fleet.build_route import EffectiveRoute, RouteBaseline
-from fleet.build_route_eval import evaluate_workshop
+from fleet import enhancements, workshop_preview
+from fleet.build_route import EffectiveRoute, RouteBaseline, resolve_route
+from fleet.build_route_eval import RouteFacts, evaluate_workshop
 from fleet.build_route_preview_facts import load_preview_facts
 from fleet.build_route_store import RouteUnavailable
 from fleet.coin_share import jit_hold, workshop_ceiling, workshop_hold
+from fleet.export_facts import apply_export, current_levels, read_export_workshop
 from fleet.lab_facts import persisted_lab_facts
 from fleet.resource_blocks import evaluate_lab_plan, legacy_lab_blocks
 from game_export import _PERKS
@@ -48,6 +50,19 @@ def _library_options(library: dict[str, Any]) -> list[dict[str, Any]]:
             for row in [*library["templates"], *library["strategies"]]]
 
 
+def _lab_hold(effective: EffectiveRoute, lab_plan: Any, wallet: int | None) -> tuple[int, bool]:
+    """Coins the Workshop leaves for labs, and whether labs pause it altogether."""
+    jar, paused = lab_plan.jar, False
+    if effective.rules.coins.lab_share.mode == "just_in_time":
+        jar, paused, _ = jit_hold(lab_plan.saving, wallet)
+    elif effective.rules.coins.lab_share.mode == "labs_first":
+        pending = [slot.next.price for slot in lab_plan.slots
+                   if slot.next is not None and slot.next.price is not None
+                   and slot.now.state == "idle"]
+        paused = bool(pending and (wallet is None or min(pending) > wallet))
+    return workshop_hold(effective, jar), paused
+
+
 def _workshop_advice(choice: AccountChoice, root: Path, effective: EffectiveRoute,
                      lab_plan: Any, evidence: list[str]) -> list[dict[str, Any]]:
     snapshot = load_preview_facts(root, choice.db_path.parent, choice.instance or "",
@@ -56,16 +71,7 @@ def _workshop_advice(choice: AccountChoice, root: Path, effective: EffectiveRout
     fallback_status = "review"
     budget = ""
     if facts is not None:
-        jar = lab_plan.jar
-        paused = False
-        if effective.rules.coins.lab_share.mode == "just_in_time":
-            jar, paused, _ = jit_hold(lab_plan.saving, facts.wallet_coins)
-        elif effective.rules.coins.lab_share.mode == "labs_first":
-            pending = [slot.next.price for slot in lab_plan.slots
-                       if slot.next is not None and slot.next.price is not None
-                       and slot.now.state == "idle"]
-            paused = bool(pending and (facts.wallet_coins is None or min(pending) > facts.wallet_coins))
-        jar = workshop_hold(effective, jar)
+        jar, paused = _lab_hold(effective, lab_plan, facts.wallet_coins)
         facts = replace(facts, lab_coin_jar=jar)
         evaluation = evaluate_workshop(effective, facts, None)
         decision = evaluation.decision
@@ -371,6 +377,47 @@ def planner_snapshot(choice: AccountChoice | None, root: Path | None, service: S
     return result
 
 
+def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: StrategyService | None,
+                      limit: int) -> dict[str, Any]:
+    """Every Workshop level and price, and what the running strategy would buy next."""
+    now = time.time()
+    result: dict[str, Any] = {"observed_at": None, "wallet": None, "kept": None, "paused": False,
+                              "upgrades": [], "next": None, "reason": None, "enhancements": None}
+    if choice is None or choice.kind != "worker" or not choice.account_id:
+        return {**result, "reason": "select_registered_account"}
+    if db.bound_account(choice.db_path) != choice.account_id:
+        raise HTTPException(409, "selected_account_changed")
+    result["enhancements"] = enhancements.progress(choice.db_path, choice.account_id)
+    if service is None or root is None:
+        return {**result, "reason": "strategy_library_unavailable"}
+    facts = load_preview_facts(root, choice.db_path.parent, choice.instance or "", choice.account_id,
+                               choice.db_path).workshop.facts
+    if facts is None:
+        # The game's own file can still tell levels, prices and coins.
+        facts = RouteFacts(choice.account_id, choice.instance or "", "main_menu", None, now)
+    exported = read_export_workshop(choice.db_path, choice.account_id, now=now)
+    if exported is not None:
+        facts = apply_export(facts, exported, choice.db_path, maxed_at={})
+    levels = current_levels(exported, choice.db_path) if exported is not None else {}
+    listing = workshop_preview.rows(facts, levels)
+    result.update(observed_at=facts.observed_at, wallet=facts.wallet_coins, upgrades=listing)
+    if facts.observed_at is None:
+        return {**result, "reason": "workshop_not_read"}
+    route = service.assignment_store.read()
+    assigned = route.assignments.get(choice.instance or "")
+    if assigned is None or assigned.account_id != choice.account_id or assigned.kind != "native":
+        return {**result, "reason": "no_library_strategy"}
+    effective = resolve_route(route, choice.instance or "", choice.account_id)
+    export = ExportStore(choice.db_path, choice.account_id).projection()
+    kept, paused = _lab_hold(effective, _lab_plan(choice, effective, export, now), facts.wallet_coins)
+    # The forecast is about the readings, however old: `observed_at` says when.
+    facts = replace(facts, now=facts.observed_at, lab_coin_jar=kept, prices={
+        **{row["id"]: row["price"] for row in listing if row["price"] is not None}, **facts.prices})
+    result.update(kept=kept, paused=paused,
+                  next=workshop_preview.next_buys(effective, facts, levels, limit))
+    return result
+
+
 def register_account_planning_routes(app: FastAPI, *,
         selected: Callable[[Request], AccountChoice | None],
         fleet_root: Callable[[], Path | None], strategy_service: StrategyService | None) -> None:
@@ -381,6 +428,17 @@ def register_account_planning_routes(app: FastAPI, *,
         try:
             result = await run_in_threadpool(planner_snapshot, choice, fleet_root(), strategy_service,
                                             strategy_id, strategy_version)
+        except RouteUnavailable as exc:
+            raise HTTPException(503, str(exc)) from exc
+        if await run_in_threadpool(selected, request) != choice:
+            raise HTTPException(409, "selected_account_changed")
+        return result
+
+    @app.get("/api/account/workshop")
+    async def workshop(request: Request, limit: int = Query(default=24, ge=1, le=workshop_preview.MAX_BUYS)) -> dict[str, Any]:
+        choice = await run_in_threadpool(selected, request)
+        try:
+            result = await run_in_threadpool(workshop_snapshot, choice, fleet_root(), strategy_service, limit)
         except RouteUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
         if await run_in_threadpool(selected, request) != choice:

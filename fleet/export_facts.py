@@ -171,3 +171,10 @@ def apply_export(facts: RouteFacts, export: ExportWorkshop | None, db_path: Path
         wallet, observed_at = export.coins, export.exported_at
     return replace(facts, prices=prices, price_evidence=evidence, values=values,
                    maxed_ids=tuple(sorted(maxed)), wallet_coins=wallet, observed_at=observed_at)
+
+
+def current_levels(export: ExportWorkshop, db_path: Path) -> dict[str, int]:
+    """The exported levels plus the confirmed buys since, for display and forecasts."""
+    bought, _ = _bought_since(db_path, export.exported_at)
+    ladders = workshop_levels.ladders()
+    return {uid: min(level + bought.get(uid, 0), ladders[uid].max_level) for uid, level in export.levels.items()}
