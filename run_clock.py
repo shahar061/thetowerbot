@@ -89,6 +89,10 @@ class RunClock:
 
     def _pending(self, plan: RunPlan, kind: str, now: float) -> bool:
         days, hour = plan.when(kind)
+        if not days:
+            if self._seen.pop(kind, None) is not None:
+                self._save()
+            return False
         sign = f"{','.join(map(str, days))}@{hour}"
         if self._seen.get(kind, ("",))[0] != sign:
             # A plan made on Tuesday does not owe Monday's push.

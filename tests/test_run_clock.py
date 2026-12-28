@@ -12,6 +12,7 @@ import config
 import events
 import screens
 import tier_select
+from autopilot import AutopilotState
 from events import EventBus
 from push_runs import PushRuns
 from run_clock import RunClock
@@ -179,6 +180,8 @@ def test_the_api_passes_a_wish_on():
     asked = []
 
     class Runner:
+        autopilot_state = AutopilotState()
+
         def status(self):
             return {"running": False, "since": None, "error": None}
 
