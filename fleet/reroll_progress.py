@@ -33,6 +33,7 @@ from fleet.build_route_eval import (RouteFacts, RouteEvaluation, evaluate_battle
                                     select_battle_phase)
 from fleet.build_route_store import RouteUnavailable
 from fleet import coin_share
+from fleet.export_facts import apply_export, read_export_workshop
 from fleet.lab_facts import best_waves, coins_per_hour, just_in_time_hold, save_pct_target
 from fleet.resource_blocks import (LabFacts, LabPlan, evaluate_lab_plan,
                                    gem_lane_blocks, next_unlock_slot)
@@ -565,7 +566,7 @@ class RerollProgress:
         if self._menu_wallet is not None and (
                 observed_at is None or self._menu_wallet[1] >= observed_at):
             wallet, observed_at = self._menu_wallet
-        return RouteFacts(
+        facts = RouteFacts(
             self.account_id, self.worker, "main_menu", observed_at, time.time(),
             best_tier_1_wave=best, purchases=purchases, values=values,
             wallet_coins=wallet, lifetime_coins=lifetime,
@@ -579,6 +580,11 @@ class RerollProgress:
                 for uid, quote in quotes.items()},
             maxed_ids=self.price_memory.maxed_ids(purchases),
         )
+        # The game's own file corrects levels, prices and coins the screen
+        # last showed before it was written.
+        return apply_export(
+            facts, read_export_workshop(self.db_path, self.account_id, now=facts.now), self.db_path,
+            maxed_at={uid: entry["observed_at"] for uid, entry in self.price_memory.maxed.items()})
 
     def _record_workshop_plan(self, decision: Any, override: str | None = None) -> None:
         """Save the published Workshop decision with its trace and budget.

@@ -238,6 +238,33 @@ class PendingPurchase:
 
 
 UNCONFIRMED_KEEP = 20
+UNREADABLE_KEEP = 10
+# Aborted visits in a row that bought nothing before the bot says so.
+EMPTY_VISITS_BEFORE_ALERT = 3
+_UNREADABLE_REASONS = frozenset({"nothing readable on the page", "unreadable balance",
+                                 "Workshop buy multiplier unreadable"})
+
+
+def save_unreadable_page(directory: Path, screen: Image, reason: str) -> Path | None:
+    """Keep the frame a visit gave up on, or nobody can see why it did.
+
+    Diagnostic only, like save_unconfirmed_evidence. Capped to the newest
+    UNREADABLE_KEEP frames.
+    """
+    try:
+        import cv2
+        folder = Path(directory)
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / f"workshop-unreadable-{time.time_ns()}.png"
+        if not cv2.imwrite(str(path), screen):
+            raise OSError(f"could not write {path}")
+        logger.warning("Workshop visit gave up (%s); frame saved to %s", reason, path)
+        for stale in sorted(folder.glob("workshop-unreadable-*.png"))[:-UNREADABLE_KEEP]:
+            stale.unlink()
+        return path
+    except Exception:  # noqa: BLE001 - missing evidence must not affect the visit
+        logger.exception("Could not save the unreadable Workshop frame")
+        return None
 
 
 def save_unconfirmed_evidence(directory: Path, pending: PendingPurchase,
@@ -366,6 +393,7 @@ class ShoppingSession:
 
         self._step: Step = Step.IDLE
         self._visit = 0
+        self._empty_visits = 0
         self._categories: list[str] = []
         self._taps = 0
         self._bought = 0
@@ -1872,6 +1900,21 @@ class ShoppingSession:
                 # scan loop's navigator walks back from the Workshop page.
                 logger.warning("return tap refused (%s); leaving it to the navigator", exc)
 
+    def _note_empty_visit(self, aborted: bool, reason: str) -> None:
+        """Say once that Workshop visits keep giving up without buying.
+
+        A visit that ends normally (nothing affordable, budget spent) is not a
+        failure, and it proves the page was readable.
+        """
+        if not aborted or self._bought:
+            self._empty_visits = 0
+            return
+        self._empty_visits += 1
+        if self._empty_visits == EMPTY_VISITS_BEFORE_ALERT:
+            self._bus.publish(events.BotError(message=(
+                f"The last {self._empty_visits} Workshop visits gave up without buying anything "
+                f"({reason or 'no reason recorded'}). Coins are not being spent.")))
+
     def _abort(self, device: Any, shopping: Shopping, screen: Image, reason: str) -> None:
         self._end_visit(device, shopping, screen, aborted=True, reason=reason)
 
@@ -1892,6 +1935,9 @@ class ShoppingSession:
             visit=self._visit, bought=self._bought, spent=self._spent,
             aborted=aborted, reason=reason,
         ))
+        if aborted and self.evidence_dir is not None and reason in _UNREADABLE_REASONS:
+            save_unreadable_page(self.evidence_dir, screen, reason)
+        self._note_empty_visit(aborted, reason)
         if self.journal is not None:
             self.journal.finish_recovered_visit(self._recovered_keys)
         if self.account_state is not None:

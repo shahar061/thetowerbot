@@ -132,7 +132,7 @@ export function FleetRoutePreview({ members, savedRevision, assignments, showHis
                   <p className="font-heading text-lg font-semibold">{item ?? "Waiting"}</p>
                   {inspectingPrices ? <><p className="text-xs">No spending during this inspection</p><p className="text-xs text-muted-foreground">{reason}</p></> : <>
                   <p className="font-mono text-xs">{wallet !== null && price !== null ? `${wallet} / ${price} coins` : "Price or wallet unknown"}</p>
-                  <p className="text-xs text-muted-foreground">{price !== null ? `${price} coins · ${priceSource === "observed" ? "Observed price" : priceSource === "catalog_estimate" ? "Estimated price; checked before buying" : "Price source unknown; checked before buying"}` : "Next price unknown"}</p>
+                  <p className="text-xs text-muted-foreground">{price !== null ? `${price} coins · ${priceSource === "observed" ? "Observed price" : priceSource === "game_export" ? "From the game file; checked before buying" : priceSource === "catalog_estimate" ? "Estimated price; checked before buying" : "Price source unknown; checked before buying"}` : "Next price unknown"}</p>
                   <p className="text-xs text-muted-foreground">{confirmed !== null ? `Next level: at least ${confirmed + 1} · ${confirmed} recorded purchases` : "Next level unknown · purchase history unavailable"}</p>
                   </>}
                 </div>
