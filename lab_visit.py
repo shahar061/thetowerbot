@@ -352,7 +352,7 @@ class LabVisit:
         """This worker's gate right now. The file is re-read on every call."""
         state = self.starter.state() if self.starter is not None else None
         return starter_gate(state, slot, research, self.worker, self._account(),
-                            direct_start=(options or self._options).direct_start)
+                            direct_start=(options or self._options).direct_start, now=self.wall_clock())
 
     def _account(self) -> str | None:
         scope = self.account_state.verified_scope if self.account_state else None

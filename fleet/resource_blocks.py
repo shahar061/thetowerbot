@@ -47,7 +47,8 @@ def research_gate_for(facts: "LabFacts | None", lab_id: str, slot: int):
     from lab_starter_rollout import starter_gate
     return starter_gate(getattr(facts, "starter", None), slot, lab_id,
                         getattr(facts, "worker", None), getattr(facts, "account_id", None),
-                        direct_start=getattr(facts, "direct_start", False))
+                        direct_start=getattr(facts, "direct_start", False),
+                        now=getattr(facts, "now", None))
 
 
 def research_automated(lab_id: str, slot: int, facts: "LabFacts | None" = None) -> bool:
@@ -1041,7 +1042,7 @@ def evaluate_lab_plan(route: Any, facts: LabFacts) -> LabPlan:
                 why.append("Slot paused by strategy")
             else:
                 competing = (unavailable.copy()
-                            | (facts.starter.blocked_labs() if facts.starter else frozenset()))
+                            | (facts.starter.blocked_labs(facts.now) if facts.starter else frozenset()))
                 if nows[slot].state == "researching":
                     current = (facts.slots or {}).get(slot, {}).get("research_id")
                     if current is None and slot == 1 and facts.slot1:
