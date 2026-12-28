@@ -6,9 +6,7 @@ from fleet.build_route import LabShareRule, RouteBaseline, RouteDocument
 
 EXCLUDED = {"labs.starting-cash", "labs.cash-wave", "labs.black-hole-damage"}
 
-# Ban Perks (labs.ban-perks) has levels: null in the catalog (its wiki row is
-# malformed), so the spec's 19-row template table drops to 18 entries here.
-TEMPLATE_ENTRY_COUNT = 18
+TEMPLATE_ENTRY_COUNT = 19
 
 
 def test_template_validates_with_pins_and_rules() -> None:
@@ -37,9 +35,6 @@ def test_template_labs_are_priced() -> None:
         assert lab_catalog.lab(entry["lab_id"]).levels is not None, entry["lab_id"]
 
 
-def test_template_entry_count_excludes_unpriced_ban_perks() -> None:
+def test_template_has_every_row_of_the_spec() -> None:
     (block,) = rb.template_lab_list()
-    ids = {e["lab_id"] for e in block["entries"]}
-    assert "labs.ban-perks" not in ids
-    assert lab_catalog.lab("labs.ban-perks").levels is None
     assert len(block["entries"]) == TEMPLATE_ENTRY_COUNT

@@ -222,6 +222,38 @@ def test_research_identity_tolerates_ocr_spacing_like_the_legacy_filter(text: st
     assert lab_screen._research_identity(text) == 'labs.game-speed'
 
 
+def test_every_lab_is_known_by_the_name_the_game_shows() -> None:
+    """One card the bot cannot name leaves the whole Labs page unread, so nothing starts."""
+    import game_export
+    for row in game_export._LABS.values():
+        if row['name']:
+            identity = lab_screen._research_identity(f"{row['name']} Lv.3")
+            assert identity is not None and row['id'] in (None, identity), row
+
+
+@pytest.mark.parametrize(('text', 'lab'), [
+    ('Orbs Boss Hit Lv.2', 'labs.orb-boss-hit'), ('Black Hole Coin Bonus Lv.15', 'labs.black-hole-coins-bonus'),
+    ('Coins/Kill Bonus Lv.44', 'labs.coins-kill-bonus'), ('Nonsense Lv.3', None)])
+def test_research_identity_of_the_games_own_spelling(text: str, lab: str | None) -> None:
+    assert lab_screen._research_identity(text) == lab
+
+
+def test_a_labs_page_with_an_unknown_card_leaves_a_picture(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture) -> None:
+    h = LabHarness(tmp_path, monkeypatch)
+    h.visit.cancel('new request')
+    h.visit.plan_action = lambda at: None
+    assert h.visit.request(None, options=LabVisitOptions(direct_start=True))
+    h.visit.evidence_dir = tmp_path / 'evidence'
+    monkeypatch.setattr(lab_screen, '_research_identity', lambda name: None)
+    with caplog.at_level('WARNING', logger='lab_visit'):
+        for _ in range(11):
+            h.scan('menu_labs_active', step=2.)
+    assert h.visit._outcome.reason == 'home_stage_timeout'
+    assert [p.name.startswith('lab-home-timeout-') for p in (tmp_path / 'evidence').iterdir()] == [True]
+    assert 'Labs page not understood' in caplog.text
+
+
 def test_direct_start_visit_replans_after_a_proven_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     h = LabHarness(tmp_path, monkeypatch)
     h.visit.cancel('new request')

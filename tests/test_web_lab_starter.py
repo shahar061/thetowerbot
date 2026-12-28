@@ -46,7 +46,7 @@ def test_reset_puts_a_halted_slot_back_to_dry_run(tmp_path: Path, monkeypatch) -
 def test_accept_and_reset_act_on_one_lab(tmp_path: Path, monkeypatch) -> None:
     web = client(tmp_path, monkeypatch)
     starter = LabStarterRollout(tmp_path)
-    starter.note_start_dry_run(2, "Air_1", "a", "labs.ban-perks", 1, 5000, 60., 1.)
-    assert web.post("/api/fleet/labs/rehearsed/labs.ban-perks/accept").status_code == 200
-    assert starter.state().lab("labs.ban-perks").status == "rehearsed"
-    assert web.post("/api/fleet/labs/rehearsed/labs.ban-perks/reset").status_code == 409
+    starter.note_start_dry_run(2, "Air_1", "a", "labs.super-tower-bonus", 1, 5000, 60., 1.)
+    assert web.post("/api/fleet/labs/rehearsed/labs.super-tower-bonus/accept").status_code == 200
+    assert starter.state().lab("labs.super-tower-bonus").status == "rehearsed"
+    assert web.post("/api/fleet/labs/rehearsed/labs.super-tower-bonus/reset").status_code == 409

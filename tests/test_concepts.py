@@ -36,7 +36,7 @@ def test_registry_preserves_legacy_execution_and_covers_source_snapshots() -> No
         assert concept.validity.game_version_min is None
         assert concept.validity.game_version_max is None
     sources = registry.payload()["sources"]
-    assert {s["id"] for s in sources} == {"wiki-inventory", "wiki-glossary", "legacy-upgrades"}
+    assert {s["id"] for s in sources} == {"wiki-inventory", "wiki-glossary", "legacy-upgrades", "game-lab-names"}
     assert all(len(s["sha256"]) == 64 for s in sources)
 
 

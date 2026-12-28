@@ -18,6 +18,7 @@ import sqlite3
 from typing import Any, Mapping
 
 import db
+import lab_catalog
 import upgrades
 import workshop_levels
 from fleet.build_route_eval import RouteFacts
@@ -38,6 +39,7 @@ class ExportWorkshop:
     levels: Mapping[str, int]
     # Categories whose catalog prices are known to apply without a discount.
     list_price_categories: frozenset[str]
+    lab_levels: Mapping[str, int]
 
 
 def _levels(rows: Any) -> dict[str, int]:
@@ -63,6 +65,15 @@ def _levels(rows: Any) -> dict[str, int]:
     return levels
 
 
+def _lab_levels(exported: Mapping[Any, Any]) -> dict[str, int]:
+    """Exact levels of the labs with a price table; one impossible level rejects them all."""
+    levels = {lab.id: exported[lab.id] for lab in lab_catalog.CATALOG.labs
+              if lab.max_level is not None and type(exported.get(lab.id)) is int}
+    if any(not 0 <= level <= lab_catalog.lab(lab_id).max_level for lab_id, level in levels.items()):
+        return {}
+    return levels
+
+
 @lru_cache(maxsize=8)
 def _snapshot(path: Path, snapshot_id: int, exported_at: float) -> ExportWorkshop | None:
     """One stored export. Rows never change, and parsing them is not free."""
@@ -79,7 +90,8 @@ def _snapshot(path: Path, snapshot_id: int, exported_at: float) -> ExportWorksho
     return ExportWorkshop(
         exported_at, int(coins) if type(coins) in (int, float) and coins >= 0 else None,
         _levels(export["workshop"]["upgrades"]),
-        frozenset(category for category, lab in _DISCOUNT_LABS.items() if labs.get(lab) == 0))
+        frozenset(category for category, lab in _DISCOUNT_LABS.items() if labs.get(lab) == 0),
+        _lab_levels(labs))
 
 
 def read_export_workshop(db_path: Path, account_id: str, *, now: float) -> ExportWorkshop | None:
@@ -98,6 +110,20 @@ def read_export_workshop(db_path: Path, account_id: str, *, now: float) -> Expor
         return _snapshot(path, row[0], float(row[1]))
     except (sqlite3.Error, OSError, ValueError, TypeError, KeyError, AttributeError):
         return None
+
+
+def with_export_lab_levels(completed: Mapping[str, int] | None, db_path: Path, account_id: str, *,
+                           now: float) -> dict[str, int] | None:
+    """Lab levels raised to the ones the game exported.
+
+    Levels never fall, so the higher of the two is the newer. A start still reads the
+    level and the price off the picker before it spends anything.
+    """
+    levels = dict(completed or {})
+    export = read_export_workshop(db_path, account_id, now=now)
+    for lab_id, level in (export.lab_levels if export is not None else {}).items():
+        levels[lab_id] = max(level, levels.get(lab_id, 0))
+    return levels or None
 
 
 def _bought_since(db_path: Path, since: float) -> tuple[dict[str, int], frozenset[str]]:

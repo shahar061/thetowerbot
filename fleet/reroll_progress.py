@@ -33,7 +33,7 @@ from fleet.build_route_eval import (RouteFacts, RouteEvaluation, evaluate_battle
                                     select_battle_phase)
 from fleet.build_route_store import RouteUnavailable
 from fleet import coin_share
-from fleet.export_facts import apply_export, read_export_workshop
+from fleet.export_facts import apply_export, read_export_workshop, with_export_lab_levels
 from fleet.lab_facts import best_waves, coins_per_hour, just_in_time_hold, save_pct_target
 from fleet.resource_blocks import (LabFacts, LabPlan, evaluate_lab_plan,
                                    gem_lane_blocks, next_unlock_slot)
@@ -346,6 +346,8 @@ class RerollProgress:
         starter_state = starter.state() if starter is not None else None
         facts = replace(facts, available_coins=available, wallet_coins=available,
                         wallet_gems=gems,
+                        completed_levels=with_export_lab_levels(
+                            facts.completed_levels, self.db_path, self.account_id, now=observed_now),
                         jar=self.coin_jar.amount(quiet=True),
                         coins_per_hour=coins_per_hour(self.root, self.account_id),
                         best_waves=best_waves(self.db_path) or None,

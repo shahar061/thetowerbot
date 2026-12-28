@@ -162,7 +162,7 @@ def test_identity_comes_from_the_catalog_and_stops_at_its_edge() -> None:
     import labs
     from concepts import REGISTRY
     catalog = {c.concept_id for c in REGISTRY.concepts if c.domain == 'labs'}
-    assert labs.LAB_CONCEPT_IDS == catalog and len(catalog) == 158
+    assert labs.LAB_CONCEPT_IDS == catalog and len(catalog) == 244
     assert all(cid.startswith('labs.') for cid in labs.LAB_CONCEPT_IDS)
     # An Ultimate Weapon is a different domain and a different task: a lab
     # that researches one is a `labs.*` identity, the weapon itself is not.

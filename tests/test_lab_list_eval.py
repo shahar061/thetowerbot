@@ -132,15 +132,15 @@ def test_unknown_income_still_picks_a_top_tier_it_cannot_afford_yet() -> None:
 
 
 def test_unpriced_lab_is_skipped_as_price_unknown() -> None:
-    # Ban Perks is unlocked (Tier 5 wave 40, Unlock Perks 1) and could serve, but the shipped
+    # Super Tower Bonus is unlocked (Tier 8 wave 300) and could serve, but the shipped
     # catalog has no price table for it: skipped, never treated as free.
-    assert lab_catalog.level("labs.ban-perks", 1) is None
-    entries = [GS, {"id": "bp", "lab_id": "labs.ban-perks", "to_level": 5, "tier": "S"},
+    assert lab_catalog.level("labs.super-tower-bonus", 1) is None
+    entries = [GS, {"id": "st", "lab_id": "labs.super-tower-bonus", "to_level": 5, "tier": "S"},
                {"id": "cw", "lab_id": "labs.coins-wave", "to_level": 10, "tier": "B"}]
-    result = plan(Route(entries), best_waves={1: 200, 5: 40},
-                  completed_levels={"labs.game-speed": 7, "labs.unlock-perks": 1, "labs.ban-perks": 0,
+    result = plan(Route(entries), best_waves={1: 200, 8: 300},
+                  completed_levels={"labs.game-speed": 7, "labs.super-tower-bonus": 0,
                                     "labs.coins-wave": 2})
-    assert "bp: price unknown" in result.slots[0].why
+    assert "st: price unknown" in result.slots[0].why
     assert result.slots[0].next.lab_id == "labs.coins-wave"
 
 
