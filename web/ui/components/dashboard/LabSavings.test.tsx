@@ -69,6 +69,14 @@ test("background refresh preserves edits and never replaces their expected revis
   expect(input).toHaveValue(40);
 });
 
+test("general reserve saves explain the next recorded payout rather than an unspecified planning cycle", async () => {
+  render(<LabSavings accountKey="worker:tower-a" expectedAccountId="account-a" split={split} onSaved={vi.fn()} />);
+  fireEvent.change(await screen.findByRole('combobox', { name: 'Lab savings mode' }), { target: { value: 'reserve_pct' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save lab settings' }));
+  expect(await screen.findByText(/Lab settings saved/)).toHaveTextContent(/next.*payout/i);
+  expect(screen.queryByText(/next planning cycle/)).not.toBeInTheDocument();
+});
+
 test("a switched account cannot receive the previous account's pending save result", async () => {
   let resolveSave!: (value: LabSavingsSettings) => void;
   api.save.mockImplementation(() => new Promise<LabSavingsSettings>(resolve => { resolveSave = resolve; }));
@@ -119,4 +127,31 @@ test("historical accounts with unavailable settings show their reason without an
   expect(screen.queryByRole("button", { name: "Save lab settings" })).not.toBeInTheDocument();
   expect(screen.queryByText(/ranked lab list determines/)).not.toBeInTheDocument();
   expect(api.save).not.toHaveBeenCalled();
+});
+
+test("general reserve can be selected explicitly and saves the income share without enabling labs", async () => {
+  api.fetch.mockResolvedValue({ ...settings, auto_start: false });
+  render(<LabSavings accountKey="worker:tower-a" split={split} onSaved={vi.fn()} />);
+  const mode = await screen.findByRole("combobox", { name: "Lab savings mode" });
+  fireEvent.change(mode, { target: { value: "reserve_pct" } });
+  const input = screen.getByRole("spinbutton", { name: "Income saved for labs (%)" });
+  fireEvent.change(input, { target: { value: "40" } });
+  expect(screen.getByText(/each completed run/)).toHaveTextContent(/without a named lab goal/);
+  expect(screen.queryByText(/Saving settings will not activate the jar/)).not.toBeInTheDocument();
+  expect(api.save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save lab settings" }));
+  await screen.findByText(/Lab settings saved/);
+  expect(api.save).toHaveBeenCalledWith({ expected_account_id: "account-a", expected_revision: 7,
+    share_mode: "reserve_pct", share_pct: 40 });
+});
+
+test("an active general reserve keeps its balance visible while automatic labs are paused and hides old targets", async () => {
+  api.fetch.mockResolvedValue({ ...settings, share_mode: "reserve_pct", auto_start: false });
+  render(<LabSavings accountKey="worker:tower-a" split={{ ...split, share_mode: "reserve_pct" }} onSaved={vi.fn()} />);
+  await screen.findByRole("option", { name: "General lab reserve" });
+  expect(screen.getByText("Reserve active · automatic starts paused")).toBeInTheDocument();
+  expect(screen.getByText("General lab reserve", { selector: "dt" })).toBeInTheDocument();
+  expect(screen.queryByText(/Saving for/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+  expect(screen.queryByText(/will not activate the jar/)).not.toBeInTheDocument();
 });

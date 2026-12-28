@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 import db
 from events import EventBus
-from fleet.build_route import RouteDocument, StrategyAssignment, resolve_route
+from fleet.build_route import AccountOverride, LabShareRule, RouteDocument, StrategyAssignment, resolve_route
 from fleet.build_route_store import BuildRouteStore
 from sinks.sse import SseSink
 from sinks.state import BotState
@@ -101,7 +101,8 @@ def test_state_rejects_account_replacement_during_status_read(tmp_path: Path, mo
     assert response.json()["detail"] == "selected_account_changed"
 
 
-def test_savings_override_preserves_assigned_strategy_and_other_accounts(tmp_path: Path) -> None:
+@pytest.mark.parametrize("mode", ["save_pct", "reserve_pct"])
+def test_savings_override_preserves_assigned_strategy_and_other_accounts(tmp_path: Path, mode: str) -> None:
     worker(tmp_path, "Air_1", "ACCOUNT1", 8001)
     worker(tmp_path, "Air_2", "ACCOUNT2", 8002)
     route = RouteDocument.compatibility()
@@ -119,7 +120,7 @@ def test_savings_override_preserves_assigned_strategy_and_other_accounts(tmp_pat
     assert before.json()["revision"] == 1 and before.json()["editable"] is True
     response = app.put("/api/account/lab-savings", headers=HEADERS, json={
         "expected_account_id": "ACCOUNT1", "expected_revision": 1,
-        "share_mode": "save_pct", "share_pct": 35})
+        "share_mode": mode, "share_pct": 35})
     assert response.status_code == 200, response.text
     assert response.json()["revision"] == 2 and response.json()["share_pct"] == 35
     current = BuildRouteStore(tmp_path).read()
@@ -127,7 +128,7 @@ def test_savings_override_preserves_assigned_strategy_and_other_accounts(tmp_pat
     assert current.baseline == saved.baseline
     effective = resolve_route(current, "Air_1", "ACCOUNT1")
     assert effective.rules.coins.lab_share.pct == 35
-    assert effective.rules.coins.lab_share.mode == "save_pct"
+    assert effective.rules.coins.lab_share.mode == mode
     assert effective.rules.coins.workshop_spend_limit_pct == 45
     assert effective.rules.gems.keep == 125
     assert resolve_route(current, "Air_2", "ACCOUNT2").rules == saved.baseline.rules
@@ -193,9 +194,12 @@ def test_stale_jit_override_does_not_break_new_account_assignment() -> None:
     assert resolve_route(route, "Air_1", "NEWACCOUNT").rules.coins.lab_share.mode == "when_affordable"
 
 
-@pytest.mark.parametrize("capabilities,allowed", [([], False), (["account_savings"], True)])
+@pytest.mark.parametrize("mode,capabilities,allowed", [
+    ("save_pct", [], False), ("save_pct", ["account_savings"], True),
+    ("reserve_pct", ["account_savings"], False),
+    ("reserve_pct", ["account_savings", "general_lab_reserve"], True)])
 def test_saving_checks_other_listening_workers_before_new_schema_publication(tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch, capabilities: list[str], allowed: bool) -> None:
+        monkeypatch: pytest.MonkeyPatch, mode: str, capabilities: list[str], allowed: bool) -> None:
     worker(tmp_path, "Air_1", "ACCOUNT1", 8001)
     worker(tmp_path, "Air_2", "ACCOUNT2", 8002)
 
@@ -208,7 +212,7 @@ def test_saving_checks_other_listening_workers_before_new_schema_publication(tmp
     monkeypatch.setattr("web.account_overview.urlopen", status)
     result = client(tmp_path).put("/api/account/lab-savings", headers=HEADERS, json={
         "expected_account_id": "ACCOUNT1", "expected_revision": 0,
-        "share_mode": "save_pct", "share_pct": 25})
+        "share_mode": mode, "share_pct": 25})
     assert result.status_code == (200 if allowed else 412)
     assert (tmp_path / "build-route.json").exists() is allowed
     if not allowed:
@@ -228,3 +232,23 @@ def test_unreachable_worker_with_uncertain_status_blocks_schema_change(tmp_path:
         "share_mode": "save_pct", "share_pct": 25})
     assert result.status_code == 412
     assert not (tmp_path / "build-route.json").exists()
+
+
+def test_existing_general_reserve_requires_compatible_consumers_for_other_edits(tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    worker(tmp_path, "Air_1", "ACCOUNT1", 8001)
+    worker(tmp_path, "Air_2", "ACCOUNT2", 8002)
+    route = RouteDocument.compatibility()
+    route.overrides["Air_2"] = AccountOverride("ACCOUNT2", {}, LabShareRule("reserve_pct", 25))
+    BuildRouteStore(tmp_path).publish(route, 0, "test")
+    monkeypatch.setattr("web.account_overview.urlopen", lambda request, timeout:
+        io.BytesIO(json.dumps({"runtime": {"capabilities": ["account_savings"]}}).encode()))
+    response = client(tmp_path).put("/api/account/lab-savings", headers=HEADERS, json={
+        "expected_account_id": "ACCOUNT1", "expected_revision": 1,
+        "share_mode": "save_pct", "share_pct": 25})
+    assert response.status_code == 412
+    assert BuildRouteStore(tmp_path).read().revision == 1
+
+
+def test_account_backend_advertises_general_reserve_support(tmp_path: Path) -> None:
+    assert "general_lab_reserve" in client(tmp_path).get("/api/status").json()["runtime"]["capabilities"]

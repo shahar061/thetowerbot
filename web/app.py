@@ -517,6 +517,12 @@ def create_app(
     register_account_overview_routes(app, selected=_selected, fleet_root=_fleet_root,
         db_path=db_path, local_status=lambda request, choice: status(request) if _running_account(choice) else None)
 
+    from web.account_planning import register_account_planning_routes
+    from web.account_farming import register_account_farming_routes
+    register_account_planning_routes(app, selected=_selected, fleet_root=_fleet_root,
+                                    strategy_service=strategy_service)
+    register_account_farming_routes(app, selected=_selected)
+
     def _live_choice(request: HTTPConnection) -> AccountChoice | None:
         key = request.query_params.get("scope")
         expected = request.query_params.get("expected_account_id")
@@ -580,7 +586,9 @@ def create_app(
                               "run_numbers": numbers.get(choice.instance or "", [])}
                              for choice in choices],
                 "active": (next(iter(local), None)
-                           or next((choice.key for choice in choices if choice.key in remote), None))}
+                           or next((choice.key for choice in choices if choice.key in remote), None)
+                           or (choices[0].key if len(choices) == 1 and choices[0].kind == "worker"
+                               else None))}
 
     @app.get("/api/account")
     def account_snapshot(request: Request) -> dict[str, Any]:
@@ -917,6 +925,7 @@ def create_app(
             runtime_capabilities.append("fleet")
         if _fleet_root() is not None:
             runtime_capabilities.append("account_savings")
+            runtime_capabilities.append("general_lab_reserve")
         if telegram_store is not None:
             runtime_capabilities.append("telegram")
 

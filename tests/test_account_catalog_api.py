@@ -145,6 +145,94 @@ def test_duplicate_or_changed_binding_cannot_claim_account(tmp_path: Path) -> No
         "unattributed:Tiramisu64_18"]
 
 
+def test_catalog_hidden_scopes_are_unavailable_and_restorable(tmp_path: Path) -> None:
+    root = tmp_path / "fleet"
+    stale = _worker(root, "Tiramisu64_18", "OLDACCOUNT")
+    retained = _worker(root, "Tiramisu64_82", "ABCDEF0123456789")
+    db.bind_account(stale, "OLDACCOUNT")
+    db.bind_account(retained, "ABCDEF0123456789")
+    legacy = tmp_path / "legacy.db"
+    db.connect(legacy).close()
+    registration = stale.parent / "fleet-registration.json"
+    registration_before = registration.read_bytes()
+    fleet = type("Fleet", (), {"root": root})()
+    client = TestClient(create_app(state=BotState(), sse=SseSink(), bus=EventBus(),
+                                   db_path=legacy, fleet=fleet))
+    catalog_path = root / "account-catalog.json"
+    catalog_path.write_text(json.dumps({"hidden": ["worker:Tiramisu64_18", "unattributed"]}))
+
+    accounts = client.get("/api/accounts?local_only=true").json()["accounts"]
+    assert [(item["key"], item["account_id"]) for item in accounts] == [
+        ("worker:Tiramisu64_82", "ABCDEF0123456789")]
+    for scope in ("worker:Tiramisu64_18", "unattributed"):
+        assert client.get("/api/runs", headers={"x-account-scope": scope}).status_code == 404
+    assert registration.read_bytes() == registration_before
+    assert db.bound_account(stale) == "OLDACCOUNT"
+
+    catalog_path.unlink()
+    assert {item["key"] for item in client.get("/api/accounts?local_only=true").json()["accounts"]} == {
+        "worker:Tiramisu64_18", "worker:Tiramisu64_82", "unattributed"}
+
+
+@pytest.mark.parametrize(("workers", "include_legacy", "expected"), [
+    ([82], False, "worker:Tiramisu64_82"),
+    ([18, 82], False, None),
+    ([82], True, None),
+    ([], True, None),
+    ([], False, None),
+])
+def test_catalog_defaults_only_to_a_sole_verified_worker(tmp_path: Path, workers: list[int],
+                                                       include_legacy: bool,
+                                                       expected: str | None) -> None:
+    root = tmp_path / "fleet"
+    for number in workers:
+        account_id = f"ACCOUNT{number}"
+        db.bind_account(_worker(root, f"Tiramisu64_{number}", account_id), account_id)
+    legacy = tmp_path / "legacy.db" if include_legacy else None
+    if legacy is not None:
+        db.connect(legacy).close()
+    fleet = type("Fleet", (), {"root": root})()
+    client = TestClient(create_app(state=BotState(), sse=SseSink(), bus=EventBus(),
+                                   db_path=legacy, fleet=fleet))
+
+    catalog = client.get("/api/accounts?local_only=true").json()
+    assert catalog["active"] == expected
+    assert all(not item["running"] for item in catalog["accounts"])
+
+
+def test_catalog_hiding_duplicate_worker_does_not_verify_other_identity(tmp_path: Path) -> None:
+    root = tmp_path / "fleet"
+    for name in ("Tiramisu64_18", "Tiramisu64_82"):
+        db.bind_account(_worker(root, name, "ABCDEF0123456789"), "ABCDEF0123456789")
+    (root / "account-catalog.json").write_text(json.dumps({"hidden": [
+        "worker:Tiramisu64_18", "unattributed:Tiramisu64_18"]}))
+    fleet = type("Fleet", (), {"root": root})()
+    client = TestClient(create_app(state=BotState(), sse=SseSink(), bus=EventBus(),
+                                   db_path=None, fleet=fleet))
+
+    accounts = client.get("/api/accounts?local_only=true").json()["accounts"]
+    assert {item["key"] for item in accounts} == {"unattributed:Tiramisu64_82"}
+    assert all(item["account_id"] is None for item in accounts)
+    assert client.get("/api/runs", headers={"x-account-scope": "worker:Tiramisu64_82"}).status_code == 404
+
+
+@pytest.mark.parametrize("contents", [
+    "{", "[]", '{}', '{"hidden": "worker:Tiramisu64_82"}',
+    '{"hidden": ["worker:Tiramisu64_82", null]}',
+])
+def test_catalog_ignores_malformed_visibility_configuration(tmp_path: Path,
+                                                          caplog: pytest.LogCaptureFixture,
+                                                          contents: str) -> None:
+    from web.account_catalog import account_choices
+
+    root = tmp_path / "fleet"
+    db.bind_account(_worker(root, "Tiramisu64_82", "ABCDEF0123456789"), "ABCDEF0123456789")
+    (root / "account-catalog.json").write_text(contents)
+
+    assert [choice.key for choice in account_choices(root, None)] == ["worker:Tiramisu64_82"]
+    assert "Ignoring invalid account catalog configuration" in caplog.text
+
+
 def test_old_worker_history_is_unattributed_until_database_is_bound(tmp_path: Path) -> None:
     root = tmp_path / "fleet"
     path = _worker(root, "Tiramisu64_18", "ABC12345")
@@ -179,7 +267,9 @@ def test_catalog_recognizes_only_matching_running_worker_dashboard(tmp_path: Pat
     assert result["active"] == "worker:Tiramisu64_18"
     assert result["accounts"][0]["dashboard_url"] == "http://127.0.0.1:10018/"
     payload["accounts"][0]["account_id"] = "WRONG"
-    assert client.get("/api/accounts").json()["active"] is None
+    result = client.get("/api/accounts").json()
+    assert result["active"] == "worker:Tiramisu64_18"
+    assert result["accounts"][0]["running"] is False
 
 
 def _remote_worker_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, dict[str, Any]]:
@@ -382,3 +472,20 @@ def test_expected_frame_stream_revalidates_registration_each_iteration(
         "scope": "worker:Tiramisu64_18", "expected_account_id": "ACCOUNT_A"})
     assert response.status_code == 200
     assert response.content == b"original account frame"
+
+
+def test_progression_endpoints_registered_and_account_bound(tmp_path: Path) -> None:
+    root = tmp_path / "fleet"
+    worker_db = _worker(root, "Tiramisu64_82", "ACCOUNT82")
+    db.bind_account(worker_db, "ACCOUNT82")
+    fleet = type("Fleet", (), {"root": root})()
+    client = TestClient(create_app(state=BotState(), sse=SseSink(), bus=EventBus(),
+        db_path=tmp_path / "root.db", fleet=fleet))
+    for endpoint in ("/api/account/planner", "/api/account/farming"):
+        response = client.get(endpoint, headers={"x-account-scope": "worker:Tiramisu64_82",
+            "x-expected-account-id": "ACCOUNT82"})
+        assert response.status_code == 200, response.text
+        assert response.json()["account_id"] == "ACCOUNT82"
+        assert client.get(endpoint, headers={"x-account-scope": "worker:missing"}).status_code == 404
+        assert client.get(endpoint, headers={"x-account-scope": "worker:Tiramisu64_82",
+            "x-expected-account-id": "WRONG"}).status_code == 409

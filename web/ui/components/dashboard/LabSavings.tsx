@@ -118,7 +118,9 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
       setDraft(draftFor(value));
       dirty.current = false;
       setConflict(false);
-      setNotice("Lab settings saved. They apply at the next planning cycle.");
+      setNotice(value.share_mode === "reserve_pct"
+        ? `Lab settings saved. ${value.share_pct}% of each known completed-run payout will go to your general lab reserve, starting with the next payout.`
+        : "Lab settings saved. Workshop and labs will use them at their next planning step.");
       onSaved();
     } catch (reason) {
       if (!alive.current || ticket !== request.current) return;
@@ -129,14 +131,18 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
     }
   }
 
-  const target = split?.jar_target;
+  const reserveActive = settings?.share_mode === "reserve_pct" || split?.share_mode === "reserve_pct";
+  const reserveDraft = draft?.mode === "reserve_pct";
+  const target = reserveActive ? null : split?.jar_target;
   const targetPct = target?.price != null && target.price > 0 && split !== null
     ? Math.max(0, Math.min(100, split.jar / target.price * 100)) : null;
 
   return <SectionCard title="Lab savings" className="min-w-0" id="lab-savings"
-    action={settings && <span className="text-xs text-muted-foreground">{!available ? "Unavailable" : settings.auto_start ? "Automatic labs" : "Labs paused"}</span>}>
+    action={settings && <span className="text-xs text-muted-foreground">{!available ? "Unavailable"
+      : reserveActive ? settings.auto_start ? "Reserve active" : "Reserve active · automatic starts paused"
+        : settings.auto_start ? "Automatic labs" : "Labs paused"}</span>}>
     <dl className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 p-3">
-      {[["Coin wallet", split?.wallet], ["Lab jar", split?.jar], ["Workshop budget", split?.workshop_budget]].map(([label, value]) =>
+      {[["Coin wallet", split?.wallet], [reserveActive ? "General lab reserve" : "Lab jar", split?.jar], ["Workshop budget", split?.workshop_budget]].map(([label, value]) =>
         <div key={label} className="min-w-0"><dt className="text-[11px] text-muted-foreground">{label}</dt>
           <dd className="mt-1 font-mono text-lg font-semibold tabular-nums sm:text-xl">{amount(value as number | undefined)}</dd></div>)}
     </dl>
@@ -155,7 +161,7 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
     {error && <p role="alert" className="break-words text-sm text-danger">{error}</p>}
     {settings?.reason && <p className="text-sm text-muted-foreground">{settings.reason}</p>}
     {settings && !available && !settings.reason && <p className="text-sm text-muted-foreground">Lab savings settings are unavailable for this account.</p>}
-    {settings && available && !settings.auto_start && <p className="rounded-md bg-warn/10 p-3 text-sm text-warn">
+    {settings && available && !settings.auto_start && !reserveActive && !reserveDraft && <p className="rounded-md bg-warn/10 p-3 text-sm text-warn">
       Automatic lab starts are paused. Saving settings will not activate the jar until they resume.
     </p>}
     {draft && <>
@@ -164,13 +170,14 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
           <label htmlFor={`${id}-mode`} className="text-sm font-medium">Lab savings mode</label>
           <select id={`${id}-mode`} value={draft.mode} onChange={event => edit({ ...draft, mode: event.target.value as LabShareMode })}
             className="min-h-11 w-full min-w-0 rounded-md border bg-background px-3 text-sm">
-            <option value="save_pct">Save a share of income</option>
+            <option value="reserve_pct">General lab reserve</option>
+            <option value="save_pct">Save for the next lab</option>
             <option value="when_affordable">Start labs when affordable</option>
             <option value="labs_first">Labs first · pause Workshop while waiting</option>
             <option value="just_in_time" disabled={settings?.share_mode !== "just_in_time"}>Just in time · needs a ranked lab list</option>
           </select>
         </div>
-        {draft.mode === "save_pct" ? <>
+        {draft.mode === "save_pct" || reserveDraft ? <>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor={`${id}-pct`} className="text-sm font-medium">Income saved for labs (%)</label>
             <input id={`${id}-pct`} type="number" min={5} max={90} step={1} inputMode="numeric" value={draft.pct}
@@ -185,7 +192,9 @@ function LabSavingsForm({ expectedAccountId, split, onSaved }: LabSavingsProps):
           </div>
           {!valid && <p className="text-xs text-danger">Enter a whole percentage from 5 to 90.</p>}
           <p id={`${id}-explanation`} className="text-xs leading-relaxed text-muted-foreground">
-            The jar sets aside {valid ? `${pct}%` : "a share"} of new coin income, up to the next lab&apos;s cost. A fresh jar may start from spare coins already in your wallet. Workshop uses its remaining budget.
+            {reserveDraft
+              ? `Set aside ${valid ? `${pct}%` : "a share"} of the coins from each completed run with a known payout, without a named lab goal or savings cap. Savings carry across runs, stay protected from Workshop, and can fund any lab. Confirmed lab purchases reduce the reserve. Saving continues while automatic lab starts are paused.`
+              : `The jar sets aside ${valid ? `${pct}%` : "a share"} of new coin income, up to the next lab’s cost. A fresh jar may start from spare coins already in your wallet. Workshop uses its remaining budget.`}
           </p>
         </> : <p className="text-xs leading-relaxed text-muted-foreground">
           {draft.mode === "when_affordable" ? "Labs start when the wallet can afford them; no percentage jar is reserved."

@@ -110,7 +110,7 @@ def jit_hold(saving: Any, wallet: int | None) -> tuple[int, bool, str | None]:
 
 
 class LabCoinJar:
-    """Coins Workshop may not spend, saved toward the next automated lab.
+    """Coins Workshop may not spend, held for lab research.
 
     One account's amount in lab-coin-jar.json beside the cadence files. Any
     unreadable state counts as an empty jar: the safe direction, in which
@@ -149,13 +149,44 @@ class LabCoinJar:
         return (record["amount"] if record is not None else 0), self._stored_target(record)
 
     def _write(self, amount: int, visit_key: str | None, now: float,
-               target: Mapping[str, Any] | None = None, wallet: int | None = None) -> None:
+               target: Mapping[str, Any] | None = None, wallet: int | None = None,
+               last_credited_run_id: int | None = None) -> None:
         if self.read_only:
             return
+        if last_credited_run_id is None:
+            record = self._record(quiet=True)
+            last_credited_run_id = self._credited_run(record)
         _write_json_atomic(self.path, {"account_id": self.account_id, "amount": amount,
                                        "visit_key": visit_key, "updated_at": now,
                                        **({"target": dict(target)} if target is not None else {}),
-                                       **({"wallet": wallet} if wallet is not None else {})})
+                                       **({"wallet": wallet} if wallet is not None else {}),
+                                       **({"last_credited_run_id": last_credited_run_id}
+                                          if last_credited_run_id is not None else {})})
+
+    @staticmethod
+    def _credited_run(record: Mapping[str, Any] | None) -> int | None:
+        value = record.get("last_credited_run_id") if record is not None else None
+        return value if type(value) is int and value > 0 else None
+
+    def credit_run(self, route: Any, run_id: int, coins: int | None, now: float) -> int:
+        """Reserve a share of one proven run payout, atomically with its checkpoint.
+
+        Run IDs increase within this account. Reused or replayed IDs fail closed;
+        wallet observations never credit this reserve. Zero payouts are checkpointed.
+        """
+        record = self._record(quiet=True)
+        amount = record["amount"] if record is not None else 0
+        if (self.read_only or route.rules.coins.lab_share.mode != "reserve_pct"
+                or type(run_id) is not int or run_id <= 0
+                or type(coins) is not int or coins < 0):
+            return amount
+        checkpoint = self._credited_run(record)
+        if checkpoint is not None and run_id <= checkpoint:
+            return amount
+        amount += coins * route.rules.coins.lab_share.pct // 100
+        self._write(amount, record.get("visit_key") if record is not None else None, now,
+                    wallet=self._stored_wallet(record), last_credited_run_id=run_id)
+        return amount
 
     @staticmethod
     def _stored_wallet(record: Mapping[str, Any] | None) -> int | None:
@@ -175,15 +206,31 @@ class LabCoinJar:
                now: float, *, retired: Callable[[str, int | None], bool] | None = None) -> int:
         """The jar for this Workshop visit; grows at most once per visit key.
 
-        save_pct only (other modes, or labs not auto-started, empty it). It grows by pct% of
+        reserve_pct holds the existing amount; only explicit run payouts grow it.
+        save_pct grows by pct% of
         the coins earned since the last scan's wallet, up to `target`'s price; an older jar
         with no stored wallet starts counting from this visit. The returned (effective) jar never
         exceeds a known wallet; the stored one is not clamped to it. A new
         target starts from zero once `retired` says the old one is researching or finished.
         With no target known (an unread plan, a transient unknown cadence) it neither grows
         nor empties, unless `retired` says its stored target is researching or finished.
+        Other modes, or save_pct with labs not auto-started, empty the jar.
         """
         rules = route.rules
+        if rules.coins.lab_share.mode == "reserve_pct":
+            record = self._record(quiet=True)
+            amount = record["amount"] if record is not None else 0
+            seen = self._stored_wallet(record)
+            key = record.get("visit_key") if record is not None else None
+            known_wallet = type(wallet) is int and wallet >= 0
+            new_seen = wallet if known_wallet else seen
+            new_key = visit_key if known_wallet else key
+            # Keep the legacy target jar's income baseline current so switching
+            # back cannot tax earnings already credited to the general reserve.
+            if (new_seen != seen or new_key != key
+                    or record is not None and "target" in record):
+                self._write(amount, new_key, now, wallet=new_seen)
+            return min(amount, wallet) if type(wallet) is int and wallet >= 0 else amount
         if rules.coins.lab_share.mode != "save_pct" or not rules.labs.auto_start:
             record = self._record(quiet=True)
             if record is not None and record["amount"] != 0:

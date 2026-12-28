@@ -19,6 +19,8 @@ MAPPING_PATH = Path(__file__).resolve().parent / "catalog/game-export-mappings.v
 _MAPPINGS = json.loads(MAPPING_PATH.read_text())
 _LABS = {row["index"]: row for row in _MAPPINGS["labs"]}
 _CARDS = {row["index"]: row for row in _MAPPINGS["cards"]}
+_PERKS = {row["index"]: row for row in _MAPPINGS["perks"]}
+_ULTIMATE_WEAPONS = {row["index"]: row for row in _MAPPINGS["ultimate_weapons"]}
 _WORKSHOP = {category: {row["index"]: row for row in rows}
              for category, rows in _MAPPINGS["workshop"].items()}
 
@@ -115,6 +117,137 @@ def _at(rows: list[Any], index: int) -> Any:
     return rows[index] if index < len(rows) else None
 
 
+def _mapping_verified(reader: _Reader) -> bool:
+    return all(type(reader.data.get(field)) is int
+               and reader.data[field] in _MAPPINGS["verified_versions"][name]
+               for name, field in (("export", "ExportVersion"), ("game", "VersionNumber"),
+                                   ("data", "DataVersion")))
+
+
+def _nonnegative_integer(reader: _Reader, value: Any, field: str) -> int | None:
+    if value is None:
+        return None
+    if type(value) is int and value >= 0:
+        return value
+    reader.warn(f"{field}: expected a nonnegative integer; observation unavailable")
+    return None
+
+
+def _ultimate_weapons(reader: _Reader) -> dict:
+    verified = _mapping_verified(reader)
+    fields = {key: reader.array(key) for key in ("UltimateWeaponUnlocked", "UltimateWeaponOn",
+        "UltimateWeaponPlusUnlocked", "UltimateWeaponPlusOn", "UltimateWeaponPlusLevel")}
+    levels = reader.array("UltimateWeaponLevel")
+    if "UltimateWeaponLevel" in reader.data and len(levels) != 27:
+        reader.warn("UltimateWeaponLevel: expected 27 positional stat levels; levels unavailable")
+    for key, values in fields.items():
+        if key in reader.data and len(values) != 9:
+            reader.warn(f"{key}: expected 9 positional weapon slots; ownership may be incomplete")
+    items = []
+    for index in range(max(9, *(len(value) for value in fields.values()))):
+        mapping = _ULTIMATE_WEAPONS.get(index) if verified else None
+        if index >= 9:
+            reader.warn(f"UltimateWeaponUnlocked: unknown index {index}; identity unavailable")
+        stats = []
+        for ordinal in range(3):
+            native = index * 3 + ordinal
+            level = _nonnegative_integer(reader, _at(levels, native), f"UltimateWeaponLevel[{native}]") if len(levels) == 27 else None
+            stat = mapping["stats"][ordinal] if mapping else None
+            base = next((row["value"] for row in stat["levels"] if row["level"] == level), None) if stat else None
+            if level is not None and stat and base is None:
+                reader.warn(f"UltimateWeaponLevel[{native}]: unknown level {level}; base value unavailable")
+            stats.append({"index": native, "name": stat["name"] if stat else None,
+                          "level": level, "base_value": base})
+        items.append({"index": index, "id": mapping["id"] if mapping else None,
+            "name": mapping["name"] if mapping else None,
+            "owned": reader.flag(_at(fields["UltimateWeaponUnlocked"], index), f"UltimateWeaponUnlocked[{index}]"),
+            "enabled": reader.flag(_at(fields["UltimateWeaponOn"], index), f"UltimateWeaponOn[{index}]"),
+            "stats": stats, "plus": {
+                "name": mapping["plus_name"] if mapping else None,
+                "unlocked": reader.flag(_at(fields["UltimateWeaponPlusUnlocked"], index), f"UltimateWeaponPlusUnlocked[{index}]"),
+                "enabled": reader.flag(_at(fields["UltimateWeaponPlusOn"], index), f"UltimateWeaponPlusOn[{index}]"),
+                "level": _nonnegative_integer(reader, _at(fields["UltimateWeaponPlusLevel"], index), f"UltimateWeaponPlusLevel[{index}]")}})
+    ownership_complete = len(fields["UltimateWeaponUnlocked"]) == 9 and all(item["owned"] is not None for item in items)
+    return {"system_unlocked": reader.flag(reader.data.get("UltimateWeaponsSystemUnlocked"), "UltimateWeaponsSystemUnlocked"),
+        "mapping_verified": verified, "owned_count": sum(item["owned"] is True for item in items) if ownership_complete else None,
+        "items": items, "unlocked_index_raw": reader.data.get("UltimateWeaponUnlockedIndex"),
+        "selected_levels_raw": reader.data.get("UltimateWeaponSelectedLevel")}
+
+
+def _perk_preferences(reader: _Reader) -> dict:
+    def perk_id(value: Any, field: str) -> int | None:
+        if value == -1 and type(value) is int:
+            return None
+        result = _nonnegative_integer(reader, value, field)
+        if result is not None and result not in _PERKS:
+            reader.warn(f"{field}: unknown perk index {result}; identity unavailable")
+        return result
+
+    def indexes(field: str, empty_slots: bool = False) -> list[int] | None:
+        raw = reader.data.get(field)
+        if raw is None:
+            return None
+        if not isinstance(raw, list) or any(type(value) is not int or value < (-1 if empty_slots else 0) for value in raw):
+            reader.warn(f"{field}: expected positional integer indexes; preferences unavailable")
+            return None
+        values = [value for value in raw if value >= 0]
+        if len(values) != len(set(values)):
+            reader.warn(f"{field}: duplicate indexes; preferences unavailable")
+            return None
+        for value in values:
+            perk_id(value, field)
+        return values
+
+    research = reader.array("ResearchLevel")
+
+    def research_level(index: int) -> int | None:
+        return _nonnegative_integer(reader, _at(research, index), f"ResearchLevel[{index}]") if _mapping_verified(reader) else None
+
+    bans, first, auto = research_level(87), research_level(85), research_level(82)
+    return {"order": indexes("AutoPickOrder"), "bans": indexes("BannedPerksIndex", True),
+        "first_perk": perk_id(reader.data.get("FirstPerkIndex"), "FirstPerkIndex"),
+        "first_tradeoff_perk": perk_id(reader.data.get("FirstTradeOffPerkIndex"), "FirstTradeOffPerkIndex"),
+        "auto_pick": reader.flag(reader.data.get("AutoPickPerk"), "AutoPickPerk"),
+        "ban_slots": bans, "first_choice_unlocked": first > 0 if first is not None else None,
+        "auto_pick_unlocked": auto > 0 if auto is not None else None}
+
+
+def _observed_number_array(reader: _Reader, field: str, *, integer: bool = False) -> list | None:
+    if field not in reader.data:
+        return None
+    raw = reader.data[field]
+    if not isinstance(raw, list):
+        reader.warn(f"{field}: expected an array; observations unavailable")
+        return None
+    return [(_nonnegative_integer(reader, value, f"{field}[{index}]") if integer
+             else reader.number(value, f"{field}[{index}]")) for index, value in enumerate(raw)]
+
+
+def _dissonance(reader: _Reader) -> dict:
+    return {"preset": _nonnegative_integer(reader, reader.data.get("DissonantPreset"), "DissonantPreset"),
+        "active": reader.flag(reader.data.get("DissonanceActive"), "DissonanceActive"),
+        "selected": _nonnegative_integer(reader, reader.data.get("DissonanceSelected"), "DissonanceSelected"),
+        "boosts": {name: _observed_number_array(reader, field) for name, field in (
+            ("damage", "DissonanceDamageBoost"), ("health", "DissonanceHealthBoost"),
+            ("coin", "DissonanceCoinBoost"), ("ultimate_damage", "DissonanceUltDamageBoost"))}}
+
+
+def _tier_records(reader: _Reader) -> dict:
+    # Official export 1/game 1253/data 31 inserts tier zero. Independently
+    # cross-checked against ten recorded non-tournament tiers: eight exact
+    # maxima and all ten <= this field at the reported tier index. The SDK
+    # private-save reader's zero-based convention does not apply here.
+    waves = _observed_number_array(reader, "HighestWaveThisTier", integer=True)
+    verified = bool(_mapping_verified(reader) and waves and len(waves) > 1
+                    and waves[0] == 0 and all(value is not None for value in waves))
+    if waves is not None and not verified:
+        reader.warn("HighestWaveThisTier: unverified exporter tier layout; named tier records unavailable")
+    return {"mapping_verified": verified, "source": "HighestWaveThisTier",
+        "items": [{"tier": tier, "best_wave": wave} for tier, wave in enumerate(waves or []) if tier > 0] if verified else [],
+        "highest_wave_raw": waves,
+        "cycle_highest_wave_raw": _observed_number_array(reader, "HighestWavePerTierThisCycle", integer=True)}
+
+
 def _labs(reader: _Reader) -> dict:
     queue = {name: reader.array(name) for name in
              ("LabResearchInt", "LabActiveBool", "LabLevel", "LabSpeedUpSpeed", "LabSpeedUpRemainingSeconds")}
@@ -176,6 +309,49 @@ def _workshop(reader: _Reader) -> dict:
     return {"upgrades": upgrades}
 
 
+def _perks(reader: _Reader) -> dict | None:
+    if "PerksPicked" not in reader.data:
+        return None
+    raw_picks = reader.data["PerksPicked"]
+    if not isinstance(raw_picks, list):
+        reader.warn("PerksPicked: expected an array; observations unavailable")
+        return None
+    picks = []
+    mapped_version = all(type(reader.data.get(field)) is int
+                         and reader.data[field] in _MAPPINGS["verified_versions"][name]
+                         for name, field in (("export", "ExportVersion"),
+                                             ("game", "VersionNumber"), ("data", "DataVersion")))
+    for index, row in enumerate(raw_picks):
+        if (not isinstance(row, dict)
+                or any(type(row.get(field)) is not int or row[field] < 0
+                       for field in ("Wave", "Perk"))):
+            reader.warn(f"PerksPicked[{index}]: expected nonnegative integer Wave and Perk; row omitted")
+            continue
+        label = _PERKS.get(row["Perk"]) if mapped_version else None
+        picks.append({"wave": row["Wave"], "perk_id": row["Perk"],
+                      "name": label["name"] if label else None,
+                      "pool": label["pool"] if label else None})
+    count = reader.data.get("PerksPickedCount")
+    if count is not None and (type(count) is not int or count < 0):
+        reader.warn("PerksPickedCount: expected a nonnegative integer; observation unavailable")
+        count = None
+    if count is not None and count != len(picks):
+        reader.warn("PerksPickedCount: mismatch with validated PerksPicked count; picks may be incomplete")
+    raw_levels = reader.data.get("PerkLevel")
+    levels = None
+    if isinstance(raw_levels, list):
+        levels = []
+        for index, value in enumerate(raw_levels):
+            if value is not None and (type(value) is not int or value < 0):
+                reader.warn(f"PerkLevel[{index}]: expected a nonnegative integer; observation unavailable")
+                value = None
+            levels.append(value)
+    elif raw_levels is not None:
+        reader.warn("PerkLevel: expected an array; observations unavailable")
+    return {"picks": picks, "reported_count": count, "levels": levels,
+            "complete": count is not None and count == len(picks) == len(raw_picks)}
+
+
 def _current_run(reader: _Reader) -> dict:
     fields = {"tier": "CurrentTier", "wave": "CurrentWave", "elapsed_seconds": "RealTimeThisRound",
               "game_elapsed_seconds": "GameplayTimeThisRound", "coins": "CoinsEarnedThisRound",
@@ -194,6 +370,7 @@ def _current_run(reader: _Reader) -> dict:
         except OverflowError:
             reader.warn("Current run effective rate is outside the supported numeric range")
     run["effective_rate_average"] = average
+    run["perks"] = _perks(reader)
     return run
 
 
@@ -252,6 +429,8 @@ def parse_export(raw: bytes | str | dict) -> dict:
               "wallet": {name: reader.number(data.get(name.title()), name.title())
                          for name in ("coins", "gems", "stones", "medals", "cells", "keys", "tokens", "bits")},
               "labs": _labs(reader), "workshop": _workshop(reader), "cards": _cards(reader),
+              "ultimate_weapons": _ultimate_weapons(reader), "perk_preferences": _perk_preferences(reader),
+              "dissonance": _dissonance(reader), "tier_records": _tier_records(reader),
               "current_run": _current_run(reader), "battle_history": _reports(reader),
               "completed_labs": _completed_labs(reader), "warnings": reader.warnings}
     return result

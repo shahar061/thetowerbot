@@ -370,6 +370,34 @@ class DeviceSupervisor:
             self._state, self._reason = RecoveryState.BLOCKED, reason
         self._save()
 
+    def relaunch_closed_game(self) -> bool:
+        """Start the game if another app (e.g. the launcher) is in front.
+
+        The game closing leaves the endpoint connected, so _recover() never
+        runs its own relaunch. Like a reconnect, a relaunch drops the verified
+        account: the new process must be re-proven before ordinary input.
+        An unreadable foreground app is no evidence that the game closed.
+        """
+        if (self.game_package is None or self._device is None
+                or self._state is RecoveryState.QUARANTINED):
+            return False
+        try:
+            package = getattr(self._device.app_current(), "package", None)
+        except Exception:  # noqa: BLE001 - no guessing on an unreadable app state
+            return False
+        if not package or package == self.game_package:
+            return False
+        self._assert_input_current()
+        self._clear_pending()
+        try:
+            self.command_generation += 1
+            self._device.app_start(self.game_package)
+        except Exception as exc:  # noqa: BLE001 - the launch may have landed
+            self.disconnected()
+            raise RecoveryBlocked("game relaunch outcome unknown") from exc
+        self.invalidate_identity("game_relaunched")
+        return True
+
     def _clear_pending(self) -> None:
         self._pending_digest = self._pending_since = self._pending_action = None
 

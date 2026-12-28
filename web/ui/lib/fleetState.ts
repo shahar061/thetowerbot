@@ -38,8 +38,9 @@ export interface FleetStateNextBuy {
 }
 /** The lab the save_pct jar saves toward; `price` is that level's catalog price. */
 export interface FleetStateJarTarget { lab_id: string; name: string; level: number | null; price: number | null }
-/** How the coin wallet splits: `jar` is held for labs (0 outside save_pct, never
- *  above a known wallet); `workshop_budget` is (wallet − jar) × the spend limit. */
+/** How the coin wallet splits: `jar` is held for targeted save_pct or general
+ *  reserve_pct savings, never above a known wallet; `workshop_budget` is
+ *  (wallet − jar) × the spend limit. */
 export interface FleetStateCoinSplit {
   wallet: number | null; jar: number; jar_target: FleetStateJarTarget | null;
   share_mode: string | null; share_pct: number | null;

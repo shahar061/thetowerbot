@@ -1,24 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { isFleetWorkspacePath } from "@/lib/workspace";
+import { defaultWorkspacePath } from "@/lib/workspace";
 import { usePathname } from "next/navigation";
 import { RuntimeGate } from "./RuntimeGate";
 import { EmulatorRecovery } from "./EmulatorRecovery";
+import { LegacyWorkspaceRedirect } from "./LegacyWorkspaceRedirect";
+import { workerControlUrl } from "@/lib/botControls";
 import { useAccountSelection } from "@/lib/AccountSelection";
 
 const HISTORY = new Set(["/", "/runs/", "/stats/", "/errors/", "/ledger/", "/account/", "/cards/", "/workshop/"]);
+const REPORTS = new Set(["/planner/", "/farming/", "/perks/", "/ultimate-weapons/", "/workshop/", "/labs/", "/history/", "/runs/"]);
 
 export function AccountShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { accounts, selected, loading, error, choose } = useAccountSelection();
-  const reroll = isFleetWorkspacePath(pathname);
-  const independent = pathname.startsWith("/fleet/") || pathname === "/strategy/" || pathname === "/guide/" || pathname === "/archives/" || pathname === "/milestones/" || pathname === "/settings/";
+  const destination = defaultWorkspacePath(pathname);
+  const independent = pathname.startsWith("/fleet/") || pathname.startsWith("/strategy/") || pathname === "/guide/" || pathname === "/archives/" || pathname === "/milestones/" || pathname === "/settings/";
   const history = HISTORY.has(pathname);
-  const remote = selected?.running && selected.dashboard_url && typeof window !== "undefined"
-    && new URL(selected.dashboard_url).origin !== window.location.origin;
+  const controlUrl = workerControlUrl(selected);
+  const localControl = pathname === "/control/" && controlUrl !== null && typeof window !== "undefined"
+    && new URL(controlUrl).origin === window.location.origin;
+  const remote = (selected?.running || pathname === "/control/") && controlUrl !== null && typeof window !== "undefined"
+    && new URL(controlUrl).origin !== window.location.origin;
 
-  if (reroll) return <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4">{children}</main>;
+  if (destination) return <LegacyWorkspaceRedirect destination={destination} />;
 
   return <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
     {/* Pinned on desktop only: on a phone it would hold a quarter of the
@@ -34,28 +40,28 @@ export function AccountShell({ children }: { children: React.ReactNode }) {
         </optgroup>}
       </select>
       {selected && <span className="text-xs text-muted-foreground">{selected.running ? "Running account" : selected.kind === "unattributed" ? "History without verified account identity" : "Registered account · no running bot"}</span>}
-      <Link href="/fleet/reroll/" className="ml-auto text-sm text-primary underline">Reroll account</Link>
-      <Link href="/archives/" className="text-sm text-primary underline">Archives</Link>
+      <Link href="/archives/" className="ml-auto text-sm text-primary underline">Archives</Link>
     </header>
     {error && <p role="alert" className="border-b px-4 py-2 text-sm text-danger">Could not refresh account list: {error}</p>}
     {independent ? <main className="min-w-0 flex-1 p-4">{children}</main>
       : loading ? <main className="p-6 text-sm">Loading accounts…</main>
       : !selected ? <main className="m-4 flex max-w-2xl flex-col gap-3 rounded-lg border p-6">
           <h1 className="text-lg font-semibold">No account selected</h1>
-          <p className="text-sm text-muted-foreground">Choose a verified account above to view its data. Existing shared history remains in Unattributed archive. To create a new account, start a reroll.</p>
-          <Link href="/fleet/reroll/" className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Start a reroll</Link>
+          <p className="text-sm text-muted-foreground">Choose a verified account above to view its data. Existing shared history remains in Unattributed archive.</p>
           <EmulatorRecovery />
         </main>
-      : (remote && pathname === "/") || pathname === "/workshop/" ? <main key={selected.key} className="min-w-0 flex-1 p-4">{children}</main>
+      : (remote && pathname === "/") || REPORTS.has(pathname) ? <main key={selected.key} className="min-w-0 flex-1 p-4">{children}</main>
       : remote ? <main key={selected.key} className="m-4 flex max-w-2xl flex-col gap-3 rounded-lg border p-6">
-          <h1 className="text-lg font-semibold">{selected.account_id} is running on {selected.instance}</h1>
-          <p className="text-sm text-muted-foreground">Open this worker&apos;s dashboard for its live data and Strategy controls.</p>
+          <h1 className="text-lg font-semibold">{selected.account_id} {selected.running ? "is running" : "has bot controls"} on {selected.instance}</h1>
+          <p className="text-sm text-muted-foreground">Open this worker&apos;s Bot controls to start, stop, pause, or resume its bot.</p>
           <div className="flex flex-wrap gap-3">
+            <a href={controlUrl!} className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Bot controls</a>
             <a href={selected.dashboard_url!} className="w-fit rounded-md bg-primary px-4 py-2 text-sm text-primary-foreground">Open worker dashboard</a>
             <a href={new URL("cards/", selected.dashboard_url!).href} className="w-fit rounded-md border px-4 py-2 text-sm">Open worker Cards</a>
             <a href={new URL("strategy/", selected.dashboard_url!).href} className="w-fit rounded-md border px-4 py-2 text-sm">Open worker Strategy</a>
           </div>
         </main>
+      : localControl ? <RuntimeGate hostStatus><main key={selected.key} className="min-w-0 flex-1 p-4">{children}</main></RuntimeGate>
       : !selected.running && !history ? <main className="m-4 flex max-w-2xl flex-col gap-3 rounded-lg border p-6">
           <h1 className="text-lg font-semibold">No live bot for this account</h1>
           <p className="text-sm text-muted-foreground">This account is available in Archives. Its saved Runs, Stats, Errors, Ledger, and account evidence can be viewed, while live controls require a verified running worker.</p>

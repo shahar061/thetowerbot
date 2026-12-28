@@ -101,6 +101,20 @@ class InGameAdClaim:
         if self.active:
             self._uncertain(reason)
 
+    def tile_visible(self, screen: Image, anchor: tuple[int, int] | None) -> bool:
+        """Is a claimable six-gem control on this battle frame?"""
+        return (find_instant_claim(screen, anchor, self._templates)
+                or find_tile(screen, anchor, self._templates)) is not None
+
+    @property
+    def latched(self) -> bool:
+        return self._tile_latched
+
+    def release_latch(self) -> None:
+        """Allow a tile that never left the screen to be tapped again."""
+        if not self.active:
+            self._tile_latched = False
+
     def may_claim_late_reward(self, now: float, run_id: int | None) -> bool:
         """Keep a timed-out attempt eligible for its exact reward briefly."""
         return (self._phase == "idle" and self._before is not None

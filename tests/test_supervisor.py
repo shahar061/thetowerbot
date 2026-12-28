@@ -322,6 +322,44 @@ def test_reconnect_relaunches_only_the_configured_game_and_holds_actions(tmp_pat
         sut.tap(1, 2)
 
 
+def _connected_game_supervisor(tmp_path: Path, foreground: list[str]) -> tuple[DeviceSupervisor, list[str]]:
+    clock = Clock()
+    device = Device()
+    device.app_current = lambda: type("App", (), {"package": foreground[0]})()
+    launched: list[str] = []
+    device.app_start = lambda package: launched.append(package)
+    sut = DeviceSupervisor(
+        path=tmp_path / "supervisor.json", endpoint="127.0.0.1:5555",
+        connect=lambda: device, expected_account="account-a", clock=clock.time,
+        sleep=clock.sleep, game_package="com.example.tower",
+    )
+    sut.recover()
+    sut.verify_account("account-a", observed_at=clock.time())
+    return sut, launched
+
+
+def test_closed_game_is_relaunched_while_connected_and_holds_actions(tmp_path: Path) -> None:
+    foreground = ["com.example.tower"]
+    sut, launched = _connected_game_supervisor(tmp_path, foreground)
+    foreground[0] = "com.bluestacks.launcher"
+    assert sut.relaunch_closed_game() is True
+    assert launched == ["com.example.tower"]
+    assert sut.status().reason == "game_relaunched"
+    assert sut.current_account is None
+    with pytest.raises(RuntimeError):
+        sut.tap(1, 2)
+
+
+def test_game_in_front_or_unreadable_app_is_not_relaunched(tmp_path: Path) -> None:
+    foreground = ["com.example.tower"]
+    sut, launched = _connected_game_supervisor(tmp_path, foreground)
+    assert sut.relaunch_closed_game() is False
+    sut.device.app_current = lambda: (_ for _ in ()).throw(ConnectionError("adb"))
+    assert sut.relaunch_closed_game() is False
+    assert launched == []
+    assert sut.current_account == "account-a"
+
+
 def test_disconnect_requires_new_account_evidence_from_the_reconnected_device(tmp_path: Path) -> None:
     clock = Clock()
     first, second = Device(), Device()

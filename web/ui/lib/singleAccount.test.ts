@@ -50,3 +50,13 @@ test("missing selection cannot send a savings mutation", async () => {
     .rejects.toThrow(/Select an account/);
   expect(fetchMock).not.toHaveBeenCalled();
 });
+
+test("a general reserve write sends only the selected account's explicit savings settings", async () => {
+  fetchMock.mockResolvedValueOnce(reply({ runtime })).mockResolvedValueOnce(reply({ share_mode: "reserve_pct" }));
+  const input = { expected_account_id: "A", expected_revision: 3, share_mode: "reserve_pct" as const, share_pct: 35 };
+  await saveLabSavings(input);
+  expect(fetchMock.mock.calls[1]).toEqual(["/api/account/lab-savings", expect.objectContaining({
+    method: "PUT", body: JSON.stringify(input),
+    headers: expect.objectContaining({ "x-account-scope": "worker:single" }),
+  })]);
+});

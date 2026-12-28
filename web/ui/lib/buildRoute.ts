@@ -1,6 +1,6 @@
 import type { CardProgram, CardAssignmentState } from "./cards";
 import type { StrategyAssignment, StrategyBlock } from "./strategyStudio";
-import type { GemBlock, LabBlock, RouteRules } from "./labs";
+import type { GemBlock, LabBlock, LabShareMode, RouteRules } from "./labs";
 
 export type BlockStep = {
   block_id: string;
@@ -144,9 +144,10 @@ export type BuildRouteDocument = {
     labs: { slot1_research: string; steps: string[]; mode?: "steps" | "blocks"; blocks?: LabBlock[] };
     rules?: RouteRules;
     cards?: CardProgram | null;
+    perks?: { priority: number[]; bans: number[] } | null;
   };
   overrides: Record<string, { account_id: string; patches: Record<string, Record<string, unknown>>;
-    lab_share?: { mode: "when_affordable" | "save_pct" | "labs_first" | "just_in_time"; pct: number } }>;
+    lab_share?: { mode: LabShareMode; pct: number } }>;
   dependencies: Record<string, string[]>;
   assignments?: Record<string, StrategyAssignment>;
   card_assignments?: Record<string, Omit<CardAssignmentState, "status" | "applied_revision">>;

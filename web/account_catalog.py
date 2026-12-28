@@ -3,11 +3,30 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
 import db
+
+logger = logging.getLogger(__name__)
+
+
+def _hidden_keys(fleet_root: Path | None) -> set[str]:
+    if fleet_root is None:
+        return set()
+    try:
+        config = json.loads((fleet_root / "account-catalog.json").read_text(encoding="utf-8"))
+        if (not isinstance(config, dict) or not isinstance(config.get("hidden"), list)
+                or any(not isinstance(key, str) for key in config["hidden"])):
+            raise ValueError("invalid hidden scopes")
+        return set(config["hidden"])
+    except FileNotFoundError:
+        return set()
+    except (OSError, ValueError, UnicodeError):
+        logger.warning("Ignoring invalid account catalog configuration")
+        return set()
 
 
 @dataclass(frozen=True)
@@ -77,4 +96,6 @@ def account_choices(fleet_root: Path | None, legacy_db: Path | None) -> list[Acc
     if legacy_db is not None and legacy_db.exists() and all(
             choice.db_path.resolve() != legacy_db.resolve() for choice in choices):
         choices.append(AccountChoice("unattributed", None, None, legacy_db, "unattributed"))
-    return choices
+    # Resolve all identity collisions before applying presentation preferences.
+    hidden = _hidden_keys(fleet_root)
+    return [choice for choice in choices if choice.key not in hidden]

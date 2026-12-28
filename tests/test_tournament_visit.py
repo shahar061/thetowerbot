@@ -156,3 +156,23 @@ def test_lost_entry_tap_is_not_retried_when_tickets_read_zero(tmp_path: Path) ->
     frame, boxes = recorded('tournament_leaderboard_ticket_0')
     visit.advance(frame, boxes, device, now=1100)
     assert not any(1950 < y < 2100 for _, y in device.taps)
+
+
+def test_unconfirmed_entry_on_main_menu_opens_page_and_settles(tmp_path: Path) -> None:
+    # A round played by hand leaves the entry unconfirmed on the main menu:
+    # reopen the join page, read 0 tickets, record a result and go back.
+    from tournament_visit import TournamentVisit
+    store = TournamentStore(tmp_path/'journal.sqlite', 'account')
+    store.begin('event', 'Gold', 1, now=1000)
+    visit = TournamentVisit(store, TournamentConfig())
+    device = Device()
+    frame, boxes = recorded('menu_tournament_open')
+    assert visit.advance(frame, boxes, device, now=1100, main_menu=True)
+    assert len(device.taps) == 1 and visit.reason == 'reconciling_entry'
+    assert not visit.advance(frame, boxes, device, now=1105, main_menu=True)
+    frame, boxes = recorded('tournament_leaderboard_ticket_0')
+    visit.advance(frame, boxes, device, now=1110)
+    assert store.pending().stage == 'result'
+    frame, boxes = recorded('menu_tournament_open')
+    visit.advance(frame, boxes, device, now=1120, main_menu=True)
+    assert store.pending() is None

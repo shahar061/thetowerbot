@@ -23,7 +23,7 @@ export type GemBlock =
   | (Base & { type: "wait" });
 export type ResourceBlock = LabBlock | GemBlock;
 
-export type LabShareMode = "when_affordable" | "save_pct" | "labs_first" | "just_in_time";
+export type LabShareMode = "when_affordable" | "save_pct" | "reserve_pct" | "labs_first" | "just_in_time";
 export type RouteRules = {
   coins: { lab_share: { mode: LabShareMode; pct: number }; workshop_spend_limit_pct: number;
     kill_bonus_min_best_wave: number };
@@ -319,17 +319,20 @@ export function jitHold(saving: SavingPlan, wallet: number): { hold: number; pau
  * just_in_time holds its reserve whether or not auto_start is on (manual-start
  * targets are still saved for), exactly like the worker's jit_hold; a row with
  * no saving plan (the observed account isn't on just-in-time) gets the normal
- * ceiling split. Otherwise it pauses exactly when the worker's own wait_coins
+ * ceiling split. reserve_pct holds its balance without a named goal, including
+ * while automatic lab starts are paused. Otherwise it pauses exactly when the worker's own wait_coins
  * path would: labs_first, auto_start on, a known price, and the wallet short of
- * it. With auto_start off nothing is held back for labs - the jar stays at 0 and
- * Workshop sees the full ceiling, matching the worker (which never runs
- * coin_share at all once auto_start is off). */
+ * it. Other modes release their jar when automatic starts are paused. */
 export function splitPreview(rules: RouteRules, wallet: number | null, jar: number, price: number | null,
   saving?: SavingPlan | null):
   { jar: number; workshop: number; price: number | null; progress: number | null; paused: boolean } | null {
   if (wallet === null) return null;
   const ceiling = (spendable: number) => Math.floor(Math.max(0, spendable) * rules.coins.workshop_spend_limit_pct / 100);
   const mode = rules.coins.lab_share.mode;
+  if (mode === "reserve_pct") {
+    const held = Math.min(Math.max(0, wallet), Math.max(0, jar));
+    return { jar: held, workshop: ceiling(wallet - held), price: null, progress: null, paused: false };
+  }
   if (mode === "just_in_time") {
     if (!saving) return { jar: 0, workshop: ceiling(wallet), price, progress: null, paused: false };
     const { hold, paused } = jitHold(saving, wallet);

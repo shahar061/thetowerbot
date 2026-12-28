@@ -275,7 +275,7 @@ def is_lab_list(labs: LabRoute) -> bool:
     return labs.mode == "blocks" and len(labs.blocks) == 1 and labs.blocks[0].get("type") == "lab_list"
 
 
-LAB_SHARE_MODES = ("when_affordable", "save_pct", "labs_first", "just_in_time")
+LAB_SHARE_MODES = ("when_affordable", "save_pct", "reserve_pct", "labs_first", "just_in_time")
 TIERS = ("S+", "S", "A", "B", "C")
 DEFAULT_WINDOW_HOURS: dict[str, int] = {"S+": 72, "S": 24, "A": 12, "B": 4, "C": 0}
 POOL_SELECTIONS = ("cheapest", "ordered", "shortest")
@@ -470,6 +470,34 @@ def _migrated_rules(value: object, workshop_raw: Mapping[str, object],
 
 
 @dataclass(frozen=True)
+class PerkPolicy:
+    """Desired strategy preferences; these do not enable picking or alter the game."""
+    priority: tuple[int, ...] = ()
+    bans: tuple[int, ...] = ()
+
+    @classmethod
+    def from_dict(cls, value: object) -> PerkPolicy:
+        from game_export import _PERKS
+        raw = _mapping(value, "perks")
+        _keys(raw, {"priority", "bans"})
+        lists: dict[str, tuple[int, ...]] = {}
+        for key in ("priority", "bans"):
+            items = raw.get(key, [])
+            if (not isinstance(items, (list, tuple))
+                    or any(type(item) is not int or item not in _PERKS for item in items)):
+                raise ValueError(f"perks {key} must contain known perk indices")
+            if len(items) != len(set(items)):
+                raise ValueError(f"duplicate perks {key}")
+            lists[key] = tuple(items)
+        if set(lists["priority"]) & set(lists["bans"]):
+            raise ValueError("perk priority and bans must not overlap")
+        return cls(**lists)
+
+    def to_dict(self) -> dict[str, list[int]]:
+        return {"priority": list(self.priority), "bans": list(self.bans)}
+
+
+@dataclass(frozen=True)
 class RouteBaseline:
     workshop: WorkshopRoute
     battle: BattleRoute
@@ -480,12 +508,13 @@ class RouteBaseline:
     _cards_persisted: bool = field(default=True, repr=False, compare=False)
     tournament: TournamentConfig = TournamentConfig()
     tier_promotion: TierPromotion = field(default_factory=TierPromotion)
+    perks: PerkPolicy | None = None
 
     @classmethod
     def from_dict(cls, value: object) -> RouteBaseline:
         from tournament_policy import TournamentConfig
         raw = _mapping(value, "baseline")
-        _keys(raw, {"workshop", "battle", "gems", "labs", "rules", "cards", "tournament", "tier_promotion"})
+        _keys(raw, {"workshop", "battle", "gems", "labs", "rules", "cards", "tournament", "tier_promotion", "perks"})
         workshop_raw = _mapping(raw.get("workshop", {}), "workshop")
         gems_raw = _mapping(raw.get("gems", {}), "gems")
         workshop = WorkshopRoute.from_dict(workshop_raw)
@@ -513,7 +542,8 @@ class RouteBaseline:
                    battle=battle, gems=replace(gems, spend_limit_pct=rules.gems.spend_limit_pct), labs=labs,
                    rules=rules, cards=cards, _cards_persisted=persisted,
                    tournament=TournamentConfig.from_dict(raw.get("tournament", {})),
-                   tier_promotion=TierPromotion.from_dict(raw.get("tier_promotion", {})))
+                   tier_promotion=TierPromotion.from_dict(raw.get("tier_promotion", {})),
+                   perks=PerkPolicy.from_dict(raw["perks"]) if raw.get("perks") is not None else None)
 
     def to_dict(self) -> dict[str, Any]:
         result = {"workshop": _workshop_dict(self.workshop), "battle": asdict(self.battle),
@@ -525,6 +555,8 @@ class RouteBaseline:
             result["cards"] = self.cards.model_dump(mode="json")
         if self.tier_promotion.waves:
             result["tier_promotion"] = self.tier_promotion.to_dict()
+        if self.perks is not None:
+            result["perks"] = self.perks.to_dict()
         return result
 
 

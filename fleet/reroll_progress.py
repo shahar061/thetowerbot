@@ -202,10 +202,25 @@ class RerollProgress:
             return
         self.coin_jar.spend(spent, time.time() if now is None else now)
 
+    def note_run_income(self, run_id: int, coins: int | None, now: float | None = None) -> None:
+        """Protect the configured share of a completed run before Workshop spends."""
+        if self.read_only or self.route_runtime is None:
+            return
+        registration = self._registration()
+        if (registration is None or registration.account_id != self.account_id
+                or db.bound_account(registration.db_path) != self.account_id):
+            return
+        try:
+            effective = resolve_route(self.route_runtime.current(), self.worker, self.account_id)
+        except (RouteUnavailable, ValueError, TypeError, KeyError) as exc:
+            logger.warning("Run income reserve unavailable for %s: %s", self.account_id, exc)
+            return
+        self.coin_jar.credit_run(effective, run_id, coins, time.time() if now is None else now)
+
     def _settle_jar(self, effective: Any, lab_record: Mapping[str, Any] | None,
                     wallet: int | None, visit_key: str, db_path: Path) -> int:
-        """The save_pct jar for this visit; grows at most once per visit key (every menu
-        scan lands here). It saves toward the lab plan's slot-1 target; the slot-1
+        """The protected jar for this visit. The general reserve only holds; save_pct
+        grows at most once per visit key toward the lab plan's slot-1 target. The slot-1
         cadence's waiting Game Speed price stands in only when no plan is available."""
         now = time.time()
         target, retired = None, None

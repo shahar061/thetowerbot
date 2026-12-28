@@ -333,10 +333,10 @@ export function mutationHeaders(): Record<string, string> {
   return headers;
 }
 
-async function preflight(capability: Capability): Promise<Record<string, string>> {
+async function preflight(capability: Capability, hostRuntime = false): Promise<Record<string, string>> {
   let status: StatusPayload;
   try {
-    status = await (capability === "fleet" || capability === "telegram" || capability === "account_savings" ? fetchHostStatus() : fetchStatus());
+    status = await (hostRuntime || capability === "fleet" || capability === "telegram" || capability === "account_savings" ? fetchHostStatus() : fetchStatus());
   } catch {
     throw new ApiError(412, "Unable to verify runtime compatibility; the command was not sent.");
   }
@@ -349,7 +349,9 @@ async function preflight(capability: Capability): Promise<Record<string, string>
 }
 
 async function send<T>(path: string, method: string, body: unknown, capability: Capability, bypass = false): Promise<T> {
-  const headers = bypass ? mutationHeaders() : await preflight(capability);
+  // Start belongs to this dashboard's runner even when its account is stopped.
+  // AccountShell only mounts Control on that registered worker's own origin.
+  const headers = bypass ? mutationHeaders() : await preflight(capability, path === "/api/bot/start");
   const response = await fetch(path, {
     method,
     headers: body === undefined ? headers : { "content-type": "application/json", ...headers },

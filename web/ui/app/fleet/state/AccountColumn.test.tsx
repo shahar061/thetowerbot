@@ -202,6 +202,18 @@ test("the Workshop saving meter counts only the Workshop budget, not the lab jar
   expect(next).toHaveTextContent("1.89K / 7.18K · 26%");
 });
 
+test("a general lab reserve is labeled without showing a stale named target", () => {
+  show(makeAccount({ coin_split: {
+    wallet: 1000, jar: 600, jar_target: { lab_id: "labs.game-speed", name: "Game Speed", level: 5, price: 150 },
+    share_mode: "reserve_pct", share_pct: 30, workshop_limit_pct: 100, workshop_budget: 400,
+  } }));
+  const split = screen.getByTestId("coin-split");
+  expect(split).toHaveTextContent("General lab reserve 600 · Workshop 400");
+  expect(split).not.toHaveTextContent("No lab jar");
+  expect(split).not.toHaveTextContent("Game Speed");
+  expect(split).toHaveAttribute("title", expect.stringContaining("30% of each completed run"));
+});
+
 test("the coin split says when no lab jar applies and hides with nothing to split", () => {
   const view = show(makeAccount({ coin_split: {
     wallet: 1000, jar: 0, jar_target: null, share_mode: "when_affordable", share_pct: 25,

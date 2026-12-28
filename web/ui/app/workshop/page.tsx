@@ -13,7 +13,6 @@ export default function WorkshopPage(): React.JSX.Element {
   } : null;
   return <main className="space-y-6">
     <header>
-      <p className="mb-2 font-mono text-xs uppercase tracking-[.22em] text-primary">Single emulator / workshop</p>
       <h1 className="text-3xl font-semibold tracking-tight">Workshop</h1>
       <p className="mt-2 text-sm text-muted-foreground">Exact exported upgrade levels and the automation Workshop plan for {name}.</p>
     </header>

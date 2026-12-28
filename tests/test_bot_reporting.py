@@ -72,7 +72,7 @@ def test_confirmed_transition_publishes_screen_changed(
 
 
 def test_log_sink_is_closed_even_when_the_scan_raises(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     """main() must close the sink on the way out even if run_once blows up.
 
@@ -96,7 +96,7 @@ def test_log_sink_is_closed_even_when_the_scan_raises(
     monkeypatch.setattr(tower_bot.LogSink, "close", spy_close)
 
     with pytest.raises(RuntimeError, match="boom"):
-        tower_bot.main(["--once"])
+        tower_bot.main(["--once", "--port", "65531", "--db", str(tmp_path / "runs.sqlite")])
 
     assert closed == [True]
 
@@ -198,7 +198,7 @@ def test_a_device_failure_publishes_a_bot_error() -> None:
 
 # -- FIX 8: the sink's whole lifetime is inside try/finally -----------------
 def test_the_sink_is_closed_when_startup_fails_after_it_started(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
 ) -> None:
     """start() and subscribe() used to run BEFORE the try, with TowerBot
     construction and two signal.signal calls in between. Anything raising in
@@ -219,7 +219,7 @@ def test_the_sink_is_closed_when_startup_fails_after_it_started(
     )
 
     with pytest.raises(RuntimeError, match="template dir missing"):
-        tower_bot.main(["--once"])
+        tower_bot.main(["--once", "--port", "65532", "--db", str(tmp_path / "runs.sqlite")])
 
     assert started == [True]
     assert closed == [True]
@@ -406,10 +406,64 @@ def test_run_ended_carries_the_modal_stats(monkeypatch: pytest.MonkeyPatch) -> N
     assert (ended[-1].wave, ended[-1].coins, ended[-1].tier) == (137, 8400, 4)
 
 
+def test_completed_income_is_reserved_before_publishing_run_end(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot, recorder, _ = make_digit_bot("in_run_lit", wave=137, coins=8400, tier=4)
+    reserve = MagicMock()
+    monkeypatch.setattr(bot, "_reserve_run_income", reserve, raising=False)
+    original_offer = recorder.offer
+
+    def observe(event: events.Event) -> bool:
+        if isinstance(event, events.RunEnded):
+            reserve.assert_called_once()
+            credited = reserve.call_args.args[0]
+            assert (credited.run_id, credited.coins) == (event.run_id, event.coins)
+        return original_offer(event)
+
+    monkeypatch.setattr(recorder, "offer", observe)
+    die(bot, monkeypatch, "game_over")
+    assert reserve.call_args.args[0].coins == 8400
+
+
+@pytest.mark.parametrize("coins,abandoned,credited", [(8400, False, True), (0, False, True),
+    (None, False, False), (-1, False, False), (True, False, False), (8400, True, False)])
+def test_income_reserve_only_credits_known_completed_payouts(coins: int | None,
+        abandoned: bool, credited: bool) -> None:
+    from types import SimpleNamespace
+    bot, _, _ = make_bot("in_run_lit")
+    credit = MagicMock()
+    bot.reroll_progress = SimpleNamespace(note_run_income=credit)
+    bot._reserve_run_income(events.RunEnded(run_id=1, duration=10, coins=coins, abandoned=abandoned))
+    if credited:
+        credit.assert_called_once_with(1, coins)
+    else:
+        credit.assert_not_called()
+
+
+def test_reserve_write_failure_keeps_reporting_and_holds_actions_until_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+    bot, recorder, _ = make_digit_bot("in_run_lit", wave=137, coins=8400, tier=4)
+    credit = MagicMock(side_effect=OSError("disk full"))
+    monkeypatch.setattr(bot, "_reserve_run_income", lambda event: bot._try_run_income(credit, event))
+    die(bot, monkeypatch, "game_over")
+    assert recorder.of(events.RunEnded)[-1].coins == 8400
+    assert bot._pending_run_income is not None
+
+    def scan_resumed() -> None:
+        raise RuntimeError("scan resumed")
+
+    monkeypatch.setattr(bot, "refresh_screen", scan_resumed)
+    assert bot.run_once() is False
+    assert bot._pending_run_income is not None
+    credit.side_effect = None
+    with pytest.raises(RuntimeError, match="scan resumed"):
+        bot.run_once()
+    assert bot._pending_run_income is None
+
+
 def test_unreadable_modal_leaves_the_fields_none(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     bot, rec, _ = make_digit_bot("in_run_lit")  # reader returns None for all
+    monkeypatch.setattr(bot, "_read_modal_extras", lambda: (None, None, None))
     die(bot, monkeypatch, "game_over")
 
     ended = rec.of(events.RunEnded)[-1]

@@ -115,23 +115,25 @@ function NextBuy({ buy, budget }: { buy: FleetStateNextBuy | null; budget: numbe
     </div>);
 }
 
-/** The wallet split between the save_pct lab jar and what Workshop may spend. */
+/** The wallet split between lab savings and what Workshop may spend. */
 function CoinSplit({ split }: { split: FleetStateCoinSplit | null }): React.JSX.Element | null {
   if (split === null || (split.wallet === null && split.jar <= 0)) return null;
   const { wallet, jar, jar_target: target } = split;
   const jarPct = wallet !== null && wallet > 0 ? Math.min(100, (jar / wallet) * 100) : null;
-  const saving = split.share_mode === "save_pct";
+  const reserve = split.share_mode === "reserve_pct";
+  const saving = split.share_mode === "save_pct" || reserve;
   const limit = split.workshop_limit_pct === null ? "" : ` × ${split.workshop_limit_pct}%`;
   return (
     <div className="fs-cs" data-testid="coin-split"
-      title={`Workshop may spend (wallet − lab jar)${limit}${split.share_pct !== null && saving ? `; the jar keeps ${split.share_pct}% of new income` : ""}`}>
+      title={`Workshop may spend (wallet − lab savings)${limit}${split.share_pct !== null && saving
+        ? reserve ? `; the reserve keeps ${split.share_pct}% of each completed run` : `; the jar keeps ${split.share_pct}% of new income` : ""}`}>
       {jarPct !== null && (
         <div className="fs-cs-bar" role="meter" aria-label="Lab jar share of wallet"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(jarPct)}>
           <i className="jar" style={{ width: `${jarPct}%` }} /><i className="ws" />
         </div>)}
       <small>
-        {saving ? <>Lab jar <b className="fs-coin">{amount(jar)}</b>{target && <> → {target.name}
+        {saving ? <>{reserve ? "General lab reserve" : "Lab jar"} <b className="fs-coin">{amount(jar)}</b>{target && !reserve && <> → {target.name}
           {target.level !== null && ` L${target.level}`} ({amount(jar)} / {priceText(target.price)})</>}</> : "No lab jar"}
         {" · "}Workshop <b className="fs-coin">{amount(split.workshop_budget)}</b>
       </small>

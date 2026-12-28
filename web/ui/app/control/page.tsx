@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { SectionCard } from "@/components/ui/section-card";
 import { Switch } from "@/components/ui/switch";
 import {
-  ApiError, fetchControl, fetchStatus, patchControl, postCommand, shutdown,
+  ApiError, fetchControl, fetchHostStatus, patchControl, postCommand, shutdown,
   startBot, stopBot,
 } from "@/lib/api";
 import { useControlSync } from "@/lib/useControlSync";
@@ -53,10 +53,13 @@ export default function ControlPage() {
   useEffect(() => {
     let alive = true;
     const tick = () =>
-      void fetchStatus()
+      void fetchHostStatus()
         .then((s) => {
           if (!alive) return;
           setBot(s.bot);
+          if (!s.bot.running) {
+            setNotice((current) => current?.startsWith("Bot is already running") ? null : current);
+          }
           setPollFailures(0);
         })
         .catch(() => {
@@ -85,19 +88,17 @@ export default function ControlPage() {
     }
   }
 
-  /** Start, with 409 read as an answer rather than a fault.
-   *
-   * A 409 means another tab already started the bot - the bot the user asked
-   * for is running. Banner it in red and the next poll flips the button to
-   * "Stop bot" two seconds later while the failure notice sits above it,
-   * unread by anything until the next guard() clears it. */
+  /** A 409 can race with a start or stop, so resolve it against live status. */
   async function start(): Promise<void> {
     try {
       setBot(await startBot());
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 409) throw e;
-      setBot((await fetchStatus()).bot);
-      setNotice("already running — started from somewhere else");
+      const current = (await fetchHostStatus()).bot;
+      setBot(current);
+      setNotice(current.running
+        ? "Bot is already running; status refreshed."
+        : "The bot is stopped now. You can try Start again.");
     }
   }
 

@@ -468,6 +468,51 @@ def test_save_pct_holds_a_jar_that_workshop_cannot_spend(tmp_path: Path) -> None
     assert progress.coin_jar.amount() == 0
 
 
+def test_general_reserve_run_income_protects_workshop_without_an_automated_lab(tmp_path: Path) -> None:
+    progress = _progress(tmp_path)
+    _rules_route(tmp_path, {"coins": {"lab_share": {"mode": "reserve_pct", "pct": 25}},
+                           "labs": {"auto_start": False}})
+    progress.note_run_income(1, 1_000, now=1.)
+    progress.route_facts = _facts("after-run:1", wallet=1_000)  # type: ignore[method-assign]
+    base = Strategy.from_config().shopping
+    progress.shopping_policy(base)
+    assert progress.coin_jar.amount() == 250
+    assert progress._route_evaluation.trace.spend_ceiling == 750
+    progress.note_run_income(1, 1_000, now=2.)
+    progress.shopping_policy(base)
+    assert progress.coin_jar.amount() == 250
+    progress.note_lab_coin_debit(71, now=3.)
+    progress.route_facts = _facts("after-run:1", wallet=929)  # type: ignore[method-assign]
+    progress.shopping_policy(base)
+    assert progress.coin_jar.amount() == 179
+    assert progress._route_evaluation.trace.spend_ceiling == 750
+
+
+def test_general_reserve_income_uses_current_account_override_and_stops_on_rebinding(tmp_path: Path) -> None:
+    progress = _progress(tmp_path)
+    raw = RouteDocument.compatibility().to_dict()
+    raw["overrides"] = {"Air_38": {"account_id": "account-a", "patches": {},
+                                  "lab_share": {"mode": "reserve_pct", "pct": 25}}}
+    store = BuildRouteStore(tmp_path)
+    store.publish(RouteDocument.from_dict(raw), 0, "operator")
+    progress.note_run_income(1, 1_000, now=1.)
+    assert progress.coin_jar.amount() == 250
+    raw["overrides"]["Air_38"]["lab_share"]["pct"] = 50
+    store.publish(RouteDocument.from_dict(raw), 1, "operator")
+    progress.note_run_income(2, 1_000, now=2.)
+    assert progress.coin_jar.amount() == 750
+    progress.read_only = True
+    progress.note_run_income(3, 1_000, now=3.)
+    assert progress.coin_jar.amount() == 750
+    progress.read_only = False
+    path = progress.root / "fleet-registration.json"
+    registration = json.loads(path.read_text())
+    registration["account_id"] = "account-b"
+    path.write_text(json.dumps(registration))
+    progress.note_run_income(3, 1_000, now=4.)
+    assert progress.coin_jar.amount() == 750
+
+
 def test_save_pct_grows_across_runs_and_a_filler_spends_only_its_price(tmp_path: Path) -> None:
     progress = _progress(tmp_path)
     _rules_route(tmp_path, {"coins": {"lab_share": {"mode": "save_pct", "pct": 25}}})

@@ -5,6 +5,7 @@ import { EventStreamProvider } from "@/lib/useEventStream";
 import { AccountShell } from "@/components/AccountShell";
 import { AccountSelectionProvider } from "@/lib/AccountSelection";
 import "./globals.css";
+import "@/components/game-export/run-report.css";
 
 // Self-hosted at build time, so the exported site has no runtime dependency on
 // a font CDN - the dashboard has to come up on a laptop with no internet.

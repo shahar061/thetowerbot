@@ -37,7 +37,7 @@ test("Turtle objectives step lists the economy tail after Thorns", () => {
 test("guide links back to the studio", () => {
   render(<StrategyGuidePage />);
   // Ruling: repo uses trailingSlash: true (web/ui/next.config), so internal links must keep the trailing slash.
-  expect(screen.getByRole("link", { name: /back to strategy studio/i })).toHaveAttribute("href", "/fleet/reroll/strategies/");
+  expect(screen.getByRole("link", { name: /back to strategy studio/i })).toHaveAttribute("href", "/strategy/");
 });
 
 test("every block card's worked example includes a number", () => {

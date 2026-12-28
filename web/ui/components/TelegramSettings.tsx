@@ -107,7 +107,7 @@ export function TelegramSettings({ mode, embedded = false }: { mode: TelegramMod
 
   return <div className="flex max-w-3xl flex-col gap-5">
     {embedded ? <h2 className="font-heading text-base font-semibold">Telegram</h2>
-      : <PageHeader title={title} meta={mode === "fleet" ? "one combined fleet update" : "single emulator updates"} />}
+      : <PageHeader title={title} meta={mode === "fleet" ? "one combined fleet update" : "account updates"} />}
     <p className="max-w-[68ch] text-sm text-muted-foreground">
       Choose how often Telegram receives an update and which details appear in it. The preview uses sample data and does not send a message.
     </p>

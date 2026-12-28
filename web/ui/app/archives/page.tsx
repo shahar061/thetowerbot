@@ -29,8 +29,8 @@ export default function ArchivesPage() {
         {displayedNumbers.map(number => <option key={number} value={String(number)}>Reroll #{number}</option>)}
       </select></label>}
     {archived.length === 0 && run === "all" ? <SectionCard title="No archived accounts">
-      <p className="text-sm">Create a reroll account from Fleet to start a new worker. Its history will appear here when the worker is no longer running.</p>
-      <Link href="/fleet/reroll/" className="mt-3 inline-block text-sm text-primary underline">Start a reroll</Link>
+      <p className="text-sm">Saved account history will appear here when its worker is no longer running.</p>
+      <Link href="/" className="mt-3 inline-block text-sm text-primary underline">Overview</Link>
     </SectionCard> : archived.length === 0 && run !== "all" ? <SectionCard title={`No archived accounts in Reroll #${run}`}>
       <p className="text-sm">Accounts from this reroll are still playing, or the reroll has no retired emulators yet.</p>
       <button onClick={() => setRun("all")} className="mt-3 inline-block text-sm text-primary underline">Show all archives</button>

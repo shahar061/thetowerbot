@@ -79,3 +79,20 @@ test("just in time is offered only for a ranked lab list lane", () => {
   rerender(<StrategyRules rules={DEFAULT_RULES} locked={false} rows={[]} labList onChange={vi.fn()} />);
   expect(option()).toBeEnabled();
 });
+
+test("general lab reserve is editable and previews savings without a goal while automatic starts are paused", () => {
+  const onChange = vi.fn();
+  const rules = { ...DEFAULT_RULES, labs: { ...DEFAULT_RULES.labs, auto_start: false },
+    coins: { ...DEFAULT_RULES.coins, lab_share: { mode: "reserve_pct" as const, pct: 30 } } };
+  render(<StrategyRules rules={rules} locked={false} rows={[row]} labList={false} onChange={onChange} />);
+  expect(screen.getByRole("combobox", { name: "Lab share mode" })).toHaveValue("reserve_pct");
+  expect(screen.getByRole("option", { name: "General lab reserve" })).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Lab share percent"), { target: { value: "45" } });
+  expect(onChange).toHaveBeenLastCalledWith({ ...rules,
+    coins: { ...rules.coins, lab_share: { mode: "reserve_pct", pct: 45 } } });
+  const preview = screen.getByRole("complementary", { name: "Wallet split preview" });
+  expect(preview).toHaveTextContent("General lab reserve 200 coins");
+  expect(preview).toHaveTextContent("Workshop may spend 800 coins");
+  expect(preview).not.toHaveTextContent("/ ?");
+  expect(screen.getByText(/Saves a share of each completed run/)).toHaveTextContent(/automatic lab starts are paused/);
+});

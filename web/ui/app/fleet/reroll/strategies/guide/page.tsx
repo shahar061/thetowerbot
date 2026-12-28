@@ -35,7 +35,7 @@ function Route({ walk }: { walk: Walkthrough }): React.JSX.Element {
 export default function StrategyGuidePage(): React.JSX.Element {
   return <div className={`flex flex-col gap-8 ${styles.guide}`}>
     <PageHeader title="Strategy Studio guide" meta="How routes decide what to buy" />
-    <Link href="/fleet/reroll/strategies/" className={styles.back}>← Back to Strategy Studio</Link>
+    <Link href="/strategy/" className={styles.back}>← Back to Strategy Studio</Link>
     <section id="lanes"><h2>What a strategy is</h2>
       <p>A strategy is a route of blocks per spending lane. <b>Workshop</b> spends coins between runs; <b>Battle</b> spends cash during a run. Gems and Labs steps are planned and not automated yet.</p></section>
     <section id="loop"><h2>How strategies decide</h2><DecisionLoop />

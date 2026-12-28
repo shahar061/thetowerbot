@@ -27,7 +27,7 @@ class LabSavingsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     expected_account_id: str = Field(min_length=1)
     expected_revision: int = Field(ge=0)
-    share_mode: Literal["when_affordable", "save_pct", "labs_first", "just_in_time"]
+    share_mode: Literal["when_affordable", "save_pct", "reserve_pct", "labs_first", "just_in_time"]
     share_pct: int = Field(ge=5, le=90)
 
 
@@ -51,7 +51,7 @@ def _verified(choice: AccountChoice) -> bool:
             and db.bound_account(choice.db_path) == choice.account_id)
 
 
-def _require_savings_consumers(root: Path, local_db: Path | None) -> None:
+def _require_savings_consumers(root: Path, local_db: Path | None, *, general_reserve: bool = False) -> None:
     """Old workers cannot parse the new override field in the shared route.
 
     Probe only at publication. A refused connection is a stopped process; silence
@@ -69,7 +69,8 @@ def _require_savings_consumers(root: Path, local_db: Path | None) -> None:
             with urlopen(request, timeout=STATUS_TIMEOUT) as response:
                 payload = json.load(response)
             capabilities = payload.get("runtime", {}).get("capabilities", [])
-            return None if "account_savings" in capabilities else choice.instance
+            required = {"account_savings", *({"general_lab_reserve"} if general_reserve else set())}
+            return None if required.issubset(capabilities) else choice.instance
         except URLError as exc:
             return None if isinstance(exc.reason, ConnectionRefusedError) else choice.instance
         except ConnectionRefusedError:
@@ -165,7 +166,11 @@ def register_account_overview_routes(app: FastAPI, *,
                 draft = replace(route, overrides={**route.overrides, choice.instance: override})
                 # Resolve before publication: e.g. just-in-time requires a ranked lab list.
                 resolve_route(draft, choice.instance, choice.account_id)
-                _require_savings_consumers(root, db_path)
+                shares = [draft.baseline.rules.coins.lab_share,
+                          *(assignment.baseline.rules.coins.lab_share for assignment in draft.assignments.values()),
+                          *(override.lab_share for override in draft.overrides.values() if override.lab_share is not None)]
+                _require_savings_consumers(root, db_path,
+                    general_reserve=any(share.mode == "reserve_pct" for share in shares))
                 if not _verified(choice):
                     raise HTTPException(409, "selected_account_changed")
                 saved = store.publish(draft, body.expected_revision, "single_account_lab_savings")

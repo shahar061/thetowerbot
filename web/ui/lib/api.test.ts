@@ -491,3 +491,16 @@ describe("reachableDashboardUrl", () => {
       .toBe("https://mac.tail1234.ts.net:10053/");
   });
 });
+
+
+it("Start checks the local worker host runtime even when its selected account is stopped", async () => {
+  setAccountScope("worker:Air82");
+  fetchMock.mockReset();
+  allowWrite({ running: true, since: 1, error: null });
+  await startBot();
+  expect(fetchMock.mock.calls[0][0]).toBe("/api/status");
+  expect(fetchMock.mock.calls[0][1]?.headers).not.toHaveProperty("x-account-scope");
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/bot/start");
+  expect(fetchMock.mock.calls[1][1]?.headers).toMatchObject({ "X-Tower-Backend-Hash": "backend-hash" });
+  setAccountScope(null);
+});

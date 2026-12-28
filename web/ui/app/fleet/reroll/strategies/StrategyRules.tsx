@@ -37,13 +37,18 @@ export function StrategyRules({ rules, locked, rows, labList, onChange, rerollMo
           <select aria-label="Lab share mode" value={coins.lab_share.mode} className={input}
             onChange={event => set({ ...rules, coins: { ...coins, lab_share: { ...coins.lab_share, mode: event.target.value as LabShareMode } } })}>
             <option value="when_affordable">Start labs when affordable (today)</option>
+            <option value="reserve_pct">General lab reserve</option>
             <option value="save_pct">Save a share for the next lab</option>
             <option value="labs_first">Labs first: pause Workshop while a lab waits</option>
             <option value="just_in_time" disabled={!labList}>{labList ? "Just in time (save only what the next lab needs)"
               : "Just in time (needs a ranked lab list)"}</option></select></label>
-        {coins.lab_share.mode === "save_pct" && <label className={field}>Share of spare coins saved each visit (%)
+        {(coins.lab_share.mode === "save_pct" || coins.lab_share.mode === "reserve_pct") && <label className={field}>
+          {coins.lab_share.mode === "reserve_pct" ? "Income saved from each completed run (%)" : "Share of spare coins saved each visit (%)"}
           <input aria-label="Lab share percent" type="number" min={5} max={90} value={coins.lab_share.pct} className={input}
             onChange={event => set({ ...rules, coins: { ...coins, lab_share: { ...coins.lab_share, pct: Number(event.target.value) } } })} /></label>}
+        {coins.lab_share.mode === "reserve_pct" && <p className="text-xs text-muted-foreground">
+          Saves a share of each completed run without a named goal or cap. Workshop cannot spend this reserve. Saving continues while automatic lab starts are paused.
+        </p>}
         {coins.lab_share.mode === "just_in_time" && <>
           {(["S+", "S", "A", "B", "C"] as const).map(tier => <label key={tier} className={field}>
             <span>Save window {tier} (hours)<Tag live /></span>
@@ -114,7 +119,8 @@ export function StrategyRules({ rules, locked, rows, labList, onChange, rerollMo
         {rows.map(item => <option key={item.worker} value={item.worker}>{item.worker}</option>)}</select></label>
         : <p className="text-muted-foreground">No emulator evidence to preview.</p>}
       {split && <>
-        <p>Lab jar {split.jar} / {split.price ?? "?"} coins</p>
+        <p>{coins.lab_share.mode === "reserve_pct" ? `General lab reserve ${split.jar} coins`
+          : `Lab jar ${split.jar} / ${split.price ?? "?"} coins`}</p>
         {split.progress !== null && <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${Math.round(split.progress * 100)}%` }} /></div>}
         <p>{split.paused ? "Workshop paused until Game Speed starts" : `Workshop may spend ${split.workshop} coins`}</p>
       </>}

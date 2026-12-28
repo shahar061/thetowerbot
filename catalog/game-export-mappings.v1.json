@@ -5,7 +5,7 @@
     "commit": "f2afe6dddc41115b243889f9872ba87e478609e5",
     "license": "MIT",
     "copyright": "2026 TmRxJD",
-    "note": "Public static source only. Labs are game research records; category fallback from labs-categories.generated.ts. Not full SDK display override resolution."
+    "note": "Public static source only. Labs are game research records; category fallback from labs-categories.generated.ts. Not full SDK display override resolution. Perk labels use explicit indexes from src/save/catalogs/perks.ts PERK_IMPORT_CATALOG at the pinned commit; community labels omit effect magnitudes because lab bonuses vary, and are not official schema verification. UW slots use explicit src/save/catalogs/indexes.data.ts indexes; base stat order and ladders use src/data/ultimate-weapons/stones.data.ts joined by weapon name. Values exclude labs, modules and perks; catalog upgradeNames is intentionally not used."
   },
   "verified_versions": {
     "export": [
@@ -1764,5 +1764,3416 @@
         "id": "stats.enemy_health_level_skip"
       }
     ]
-  }
+  },
+  "perks": [
+    {
+      "index": 0,
+      "name": "Max health",
+      "pool": "standard"
+    },
+    {
+      "index": 1,
+      "name": "Damage",
+      "pool": "standard"
+    },
+    {
+      "index": 2,
+      "name": "Health regeneration",
+      "pool": "standard"
+    },
+    {
+      "index": 3,
+      "name": "All coin bonuses",
+      "pool": "standard"
+    },
+    {
+      "index": 4,
+      "name": "Bounce shot",
+      "pool": "standard"
+    },
+    {
+      "index": 5,
+      "name": "Interest",
+      "pool": "standard"
+    },
+    {
+      "index": 6,
+      "name": "Land mine damage",
+      "pool": "standard"
+    },
+    {
+      "index": 7,
+      "name": "Orbs",
+      "pool": "standard"
+    },
+    {
+      "index": 8,
+      "name": "Free upgrade chance",
+      "pool": "standard"
+    },
+    {
+      "index": 9,
+      "name": "Defense percent",
+      "pool": "standard"
+    },
+    {
+      "index": 10,
+      "name": "Perk wave requirement",
+      "pool": "standard"
+    },
+    {
+      "index": 11,
+      "name": "Random ultimate weapon",
+      "pool": "standard"
+    },
+    {
+      "index": 12,
+      "name": "Max game speed",
+      "pool": "standard"
+    },
+    {
+      "index": 13,
+      "name": "Cash bonus",
+      "pool": "standard"
+    },
+    {
+      "index": 14,
+      "name": "Defense absolute",
+      "pool": "standard"
+    },
+    {
+      "index": 20,
+      "name": "More Smart Missiles",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 21,
+      "name": "Poison Swamp radius",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 22,
+      "name": "More Death Waves",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 23,
+      "name": "Extra Inner Land Mines",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 24,
+      "name": "Golden Tower bonus",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 25,
+      "name": "Chain Lightning damage",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 26,
+      "name": "Chrono Field duration",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 27,
+      "name": "Black Hole duration",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 28,
+      "name": "Spotlight damage bonus",
+      "pool": "ultimate_weapon"
+    },
+    {
+      "index": 40,
+      "name": "More tower damage, more boss health",
+      "pool": "trade_off"
+    },
+    {
+      "index": 41,
+      "name": "More coins, lower max health",
+      "pool": "trade_off"
+    },
+    {
+      "index": 42,
+      "name": "Lower enemy health, less regeneration and lifesteal",
+      "pool": "trade_off"
+    },
+    {
+      "index": 43,
+      "name": "Lower enemy damage and tower damage",
+      "pool": "trade_off"
+    },
+    {
+      "index": 44,
+      "name": "Shorter ranged enemy range, more ranged enemy damage",
+      "pool": "trade_off"
+    },
+    {
+      "index": 45,
+      "name": "Slower enemies, more enemy damage",
+      "pool": "trade_off"
+    },
+    {
+      "index": 46,
+      "name": "More cash per wave, no cash from kills",
+      "pool": "trade_off"
+    },
+    {
+      "index": 47,
+      "name": "More health regeneration, lower max health",
+      "pool": "trade_off"
+    },
+    {
+      "index": 48,
+      "name": "Lower boss health, faster bosses",
+      "pool": "trade_off"
+    },
+    {
+      "index": 49,
+      "name": "More lifesteal, less knockback force",
+      "pool": "trade_off"
+    }
+  ],
+  "ultimate_weapons": [
+    {
+      "index": 0,
+      "id": "ultimate-weapons.chain-lightning",
+      "name": "Chain Lightning",
+      "stats": [
+        {
+          "name": "Damage",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x2",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x3",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x5",
+              "cost": 11
+            },
+            {
+              "level": 3,
+              "value": "x9",
+              "cost": 17
+            },
+            {
+              "level": 4,
+              "value": "x14",
+              "cost": 23
+            },
+            {
+              "level": 5,
+              "value": "x22",
+              "cost": 29
+            },
+            {
+              "level": 6,
+              "value": "x32",
+              "cost": 35
+            },
+            {
+              "level": 7,
+              "value": "x46",
+              "cost": 41
+            },
+            {
+              "level": 8,
+              "value": "x63",
+              "cost": 47
+            },
+            {
+              "level": 9,
+              "value": "x85",
+              "cost": 53
+            },
+            {
+              "level": 10,
+              "value": "x113",
+              "cost": 61
+            },
+            {
+              "level": 11,
+              "value": "x148",
+              "cost": 71
+            },
+            {
+              "level": 12,
+              "value": "x191",
+              "cost": 84
+            },
+            {
+              "level": 13,
+              "value": "x244",
+              "cost": 100
+            },
+            {
+              "level": 14,
+              "value": "x309",
+              "cost": 120
+            },
+            {
+              "level": 15,
+              "value": "x387",
+              "cost": 144
+            },
+            {
+              "level": 16,
+              "value": "x482",
+              "cost": 174
+            },
+            {
+              "level": 17,
+              "value": "x596",
+              "cost": 210
+            },
+            {
+              "level": 18,
+              "value": "x733",
+              "cost": 252
+            },
+            {
+              "level": 19,
+              "value": "x898",
+              "cost": 302
+            },
+            {
+              "level": 20,
+              "value": "x1,094",
+              "cost": 362
+            },
+            {
+              "level": 21,
+              "value": "x1,328",
+              "cost": 434
+            },
+            {
+              "level": 22,
+              "value": "x1,607",
+              "cost": 525
+            },
+            {
+              "level": 23,
+              "value": "x1,937",
+              "cost": 636
+            },
+            {
+              "level": 24,
+              "value": "x2,329",
+              "cost": 767
+            },
+            {
+              "level": 25,
+              "value": "x2,794",
+              "cost": 923
+            },
+            {
+              "level": 26,
+              "value": "x3,342",
+              "cost": 1109
+            },
+            {
+              "level": 27,
+              "value": "x3,990",
+              "cost": 1295
+            },
+            {
+              "level": 28,
+              "value": "x4,755",
+              "cost": 1521
+            },
+            {
+              "level": 29,
+              "value": "x5,655",
+              "cost": 1787
+            },
+            {
+              "level": 30,
+              "value": "x6,715",
+              "cost": 2103
+            },
+            {
+              "level": 31,
+              "value": "x7,961",
+              "cost": 2469
+            }
+          ]
+        },
+        {
+          "name": "Quantity",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x1",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x2",
+              "cost": 30
+            },
+            {
+              "level": 2,
+              "value": "x3",
+              "cost": 75
+            },
+            {
+              "level": 3,
+              "value": "x4",
+              "cost": 150
+            },
+            {
+              "level": 4,
+              "value": "x5",
+              "cost": 400
+            }
+          ]
+        },
+        {
+          "name": "Chance",
+          "levels": [
+            {
+              "level": 0,
+              "value": "5.0%",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "6.5%",
+              "cost": 8
+            },
+            {
+              "level": 2,
+              "value": "8.0%",
+              "cost": 26
+            },
+            {
+              "level": 3,
+              "value": "9.5%",
+              "cost": 44
+            },
+            {
+              "level": 4,
+              "value": "11.0%",
+              "cost": 62
+            },
+            {
+              "level": 5,
+              "value": "12.5%",
+              "cost": 80
+            },
+            {
+              "level": 6,
+              "value": "14.0%",
+              "cost": 98
+            },
+            {
+              "level": 7,
+              "value": "15.5%",
+              "cost": 116
+            },
+            {
+              "level": 8,
+              "value": "17.0%",
+              "cost": 134
+            },
+            {
+              "level": 9,
+              "value": "18.5%",
+              "cost": 152
+            },
+            {
+              "level": 10,
+              "value": "20.0%",
+              "cost": 170
+            },
+            {
+              "level": 11,
+              "value": "21.5%",
+              "cost": 188
+            },
+            {
+              "level": 12,
+              "value": "23.0%",
+              "cost": 206
+            },
+            {
+              "level": 13,
+              "value": "24.5%",
+              "cost": 224
+            },
+            {
+              "level": 14,
+              "value": "26.0%",
+              "cost": 242
+            },
+            {
+              "level": 15,
+              "value": "27.5%",
+              "cost": 260
+            }
+          ]
+        }
+      ],
+      "plus_name": "Smite"
+    },
+    {
+      "index": 1,
+      "id": "ultimate-weapons.smart-missiles",
+      "name": "Smart Missiles",
+      "stats": [
+        {
+          "name": "Damage",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x10",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x11",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x13",
+              "cost": 11
+            },
+            {
+              "level": 3,
+              "value": "x16",
+              "cost": 17
+            },
+            {
+              "level": 4,
+              "value": "x20",
+              "cost": 23
+            },
+            {
+              "level": 5,
+              "value": "x26",
+              "cost": 29
+            },
+            {
+              "level": 6,
+              "value": "x34",
+              "cost": 35
+            },
+            {
+              "level": 7,
+              "value": "x43",
+              "cost": 41
+            },
+            {
+              "level": 8,
+              "value": "x55",
+              "cost": 47
+            },
+            {
+              "level": 9,
+              "value": "x69",
+              "cost": 53
+            },
+            {
+              "level": 10,
+              "value": "x87",
+              "cost": 61
+            },
+            {
+              "level": 11,
+              "value": "x108",
+              "cost": 71
+            },
+            {
+              "level": 12,
+              "value": "x134",
+              "cost": 84
+            },
+            {
+              "level": 13,
+              "value": "x164",
+              "cost": 100
+            },
+            {
+              "level": 14,
+              "value": "x200",
+              "cost": 120
+            },
+            {
+              "level": 15,
+              "value": "x243",
+              "cost": 144
+            },
+            {
+              "level": 16,
+              "value": "x293",
+              "cost": 174
+            },
+            {
+              "level": 17,
+              "value": "x352",
+              "cost": 210
+            },
+            {
+              "level": 18,
+              "value": "x421",
+              "cost": 252
+            },
+            {
+              "level": 19,
+              "value": "x502",
+              "cost": 302
+            },
+            {
+              "level": 20,
+              "value": "x597",
+              "cost": 362
+            },
+            {
+              "level": 21,
+              "value": "x708",
+              "cost": 432
+            },
+            {
+              "level": 22,
+              "value": "x838",
+              "cost": 528
+            },
+            {
+              "level": 23,
+              "value": "x989",
+              "cost": 654
+            },
+            {
+              "level": 24,
+              "value": "x1,165",
+              "cost": 810
+            },
+            {
+              "level": 25,
+              "value": "x1,370",
+              "cost": 996
+            },
+            {
+              "level": 26,
+              "value": "x1,608",
+              "cost": 1222
+            },
+            {
+              "level": 27,
+              "value": "x1,886",
+              "cost": 1488
+            },
+            {
+              "level": 28,
+              "value": "x2,209",
+              "cost": 1804
+            },
+            {
+              "level": 29,
+              "value": "x2,585",
+              "cost": 2180
+            },
+            {
+              "level": 30,
+              "value": "x3,021",
+              "cost": 2636
+            },
+            {
+              "level": 31,
+              "value": "x3,776",
+              "cost": 2742
+            },
+            {
+              "level": 32,
+              "value": "x4,720",
+              "cost": 2848
+            },
+            {
+              "level": 33,
+              "value": "x5,900",
+              "cost": 2954
+            },
+            {
+              "level": 34,
+              "value": "x7,375",
+              "cost": 3060
+            },
+            {
+              "level": 35,
+              "value": "x9,219",
+              "cost": 3166
+            }
+          ]
+        },
+        {
+          "name": "Quantity",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x5",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x6",
+              "cost": 4
+            },
+            {
+              "level": 2,
+              "value": "x7",
+              "cost": 12
+            },
+            {
+              "level": 3,
+              "value": "x8",
+              "cost": 35
+            },
+            {
+              "level": 4,
+              "value": "x9",
+              "cost": 70
+            },
+            {
+              "level": 5,
+              "value": "x10",
+              "cost": 120
+            },
+            {
+              "level": 6,
+              "value": "x11",
+              "cost": 180
+            },
+            {
+              "level": 7,
+              "value": "x12",
+              "cost": 275
+            },
+            {
+              "level": 8,
+              "value": "x13",
+              "cost": 350
+            },
+            {
+              "level": 9,
+              "value": "x14",
+              "cost": 420
+            },
+            {
+              "level": 10,
+              "value": "x15",
+              "cost": 500
+            },
+            {
+              "level": 11,
+              "value": "x16",
+              "cost": 600
+            },
+            {
+              "level": 12,
+              "value": "x17",
+              "cost": 750
+            },
+            {
+              "level": 13,
+              "value": "x18",
+              "cost": 950
+            },
+            {
+              "level": 14,
+              "value": "x19",
+              "cost": 1200
+            },
+            {
+              "level": 15,
+              "value": "x20",
+              "cost": 1500
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "180s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "170s",
+              "cost": 8
+            },
+            {
+              "level": 2,
+              "value": "160s",
+              "cost": 24
+            },
+            {
+              "level": 3,
+              "value": "150s",
+              "cost": 40
+            },
+            {
+              "level": 4,
+              "value": "140s",
+              "cost": 56
+            },
+            {
+              "level": 5,
+              "value": "130s",
+              "cost": 72
+            },
+            {
+              "level": 6,
+              "value": "120s",
+              "cost": 88
+            },
+            {
+              "level": 7,
+              "value": "110s",
+              "cost": 104
+            },
+            {
+              "level": 8,
+              "value": "100s",
+              "cost": 120
+            },
+            {
+              "level": 9,
+              "value": "90s",
+              "cost": 136
+            },
+            {
+              "level": 10,
+              "value": "80s",
+              "cost": 152
+            },
+            {
+              "level": 11,
+              "value": "70s",
+              "cost": 168
+            },
+            {
+              "level": 12,
+              "value": "60s",
+              "cost": 184
+            },
+            {
+              "level": 13,
+              "value": "50s",
+              "cost": 200
+            },
+            {
+              "level": 14,
+              "value": "40s",
+              "cost": 216
+            },
+            {
+              "level": 15,
+              "value": "30s",
+              "cost": 232
+            },
+            {
+              "level": 16,
+              "value": "20s",
+              "cost": 750
+            }
+          ]
+        }
+      ],
+      "plus_name": "Cover Fire"
+    },
+    {
+      "index": 2,
+      "id": "ultimate-weapons.death-wave",
+      "name": "Death Wave",
+      "stats": [
+        {
+          "name": "Damage",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x2",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x3",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x5",
+              "cost": 11
+            },
+            {
+              "level": 3,
+              "value": "x9",
+              "cost": 17
+            },
+            {
+              "level": 4,
+              "value": "x14",
+              "cost": 23
+            },
+            {
+              "level": 5,
+              "value": "x22",
+              "cost": 29
+            },
+            {
+              "level": 6,
+              "value": "x32",
+              "cost": 35
+            },
+            {
+              "level": 7,
+              "value": "x46",
+              "cost": 41
+            },
+            {
+              "level": 8,
+              "value": "x63",
+              "cost": 47
+            },
+            {
+              "level": 9,
+              "value": "x85",
+              "cost": 53
+            },
+            {
+              "level": 10,
+              "value": "x113",
+              "cost": 61
+            },
+            {
+              "level": 11,
+              "value": "x148",
+              "cost": 71
+            },
+            {
+              "level": 12,
+              "value": "x191",
+              "cost": 84
+            },
+            {
+              "level": 13,
+              "value": "x244",
+              "cost": 100
+            },
+            {
+              "level": 14,
+              "value": "x309",
+              "cost": 120
+            },
+            {
+              "level": 15,
+              "value": "x387",
+              "cost": 144
+            },
+            {
+              "level": 16,
+              "value": "x482",
+              "cost": 174
+            },
+            {
+              "level": 17,
+              "value": "x596",
+              "cost": 210
+            },
+            {
+              "level": 18,
+              "value": "x723",
+              "cost": 254
+            },
+            {
+              "level": 19,
+              "value": "x877",
+              "cost": 308
+            },
+            {
+              "level": 20,
+              "value": "x1,064",
+              "cost": 374
+            },
+            {
+              "level": 21,
+              "value": "x1,290",
+              "cost": 452
+            },
+            {
+              "level": 22,
+              "value": "x1,569",
+              "cost": 558
+            },
+            {
+              "level": 23,
+              "value": "x1,916",
+              "cost": 694
+            },
+            {
+              "level": 24,
+              "value": "x2,356",
+              "cost": 880
+            },
+            {
+              "level": 25,
+              "value": "x2,919",
+              "cost": 1126
+            },
+            {
+              "level": 26,
+              "value": "x3,637",
+              "cost": 1432
+            },
+            {
+              "level": 27,
+              "value": "x4,544",
+              "cost": 1813
+            },
+            {
+              "level": 28,
+              "value": "x5,678",
+              "cost": 2269
+            },
+            {
+              "level": 29,
+              "value": "x7,078",
+              "cost": 2800
+            },
+            {
+              "level": 30,
+              "value": "x9,119",
+              "cost": 3406
+            }
+          ]
+        },
+        {
+          "name": "Quantity",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x1",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x2",
+              "cost": 200
+            },
+            {
+              "level": 2,
+              "value": "x3",
+              "cost": 500
+            },
+            {
+              "level": 3,
+              "value": "x4",
+              "cost": 850
+            },
+            {
+              "level": 4,
+              "value": "x5",
+              "cost": 1400
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "300s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "290s",
+              "cost": 8
+            },
+            {
+              "level": 2,
+              "value": "280s",
+              "cost": 24
+            },
+            {
+              "level": 3,
+              "value": "270s",
+              "cost": 40
+            },
+            {
+              "level": 4,
+              "value": "260s",
+              "cost": 56
+            },
+            {
+              "level": 5,
+              "value": "250s",
+              "cost": 72
+            },
+            {
+              "level": 6,
+              "value": "240s",
+              "cost": 88
+            },
+            {
+              "level": 7,
+              "value": "230s",
+              "cost": 104
+            },
+            {
+              "level": 8,
+              "value": "220s",
+              "cost": 120
+            },
+            {
+              "level": 9,
+              "value": "210s",
+              "cost": 136
+            },
+            {
+              "level": 10,
+              "value": "200s",
+              "cost": 152
+            },
+            {
+              "level": 11,
+              "value": "190s",
+              "cost": 168
+            },
+            {
+              "level": 12,
+              "value": "180s",
+              "cost": 184
+            },
+            {
+              "level": 13,
+              "value": "170s",
+              "cost": 200
+            },
+            {
+              "level": 14,
+              "value": "160s",
+              "cost": 216
+            },
+            {
+              "level": 15,
+              "value": "150s",
+              "cost": 232
+            },
+            {
+              "level": 16,
+              "value": "140s",
+              "cost": 248
+            },
+            {
+              "level": 17,
+              "value": "130s",
+              "cost": 264
+            },
+            {
+              "level": 18,
+              "value": "120s",
+              "cost": 280
+            },
+            {
+              "level": 19,
+              "value": "110s",
+              "cost": 346
+            },
+            {
+              "level": 20,
+              "value": "100s",
+              "cost": 512
+            },
+            {
+              "level": 21,
+              "value": "90s",
+              "cost": 688
+            },
+            {
+              "level": 22,
+              "value": "80s",
+              "cost": 874
+            },
+            {
+              "level": 23,
+              "value": "70s",
+              "cost": 1070
+            },
+            {
+              "level": 24,
+              "value": "60s",
+              "cost": 1276
+            },
+            {
+              "level": 25,
+              "value": "50s",
+              "cost": 1492
+            }
+          ]
+        }
+      ],
+      "plus_name": "Kill Wall"
+    },
+    {
+      "index": 3,
+      "id": "ultimate-weapons.chrono-field",
+      "name": "Chrono Field",
+      "stats": [
+        {
+          "name": "Duration",
+          "levels": [
+            {
+              "level": 0,
+              "value": "5s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "6s",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "7s",
+              "cost": 14
+            },
+            {
+              "level": 3,
+              "value": "8s",
+              "cost": 23
+            },
+            {
+              "level": 4,
+              "value": "9s",
+              "cost": 32
+            },
+            {
+              "level": 5,
+              "value": "10s",
+              "cost": 41
+            },
+            {
+              "level": 6,
+              "value": "11s",
+              "cost": 50
+            },
+            {
+              "level": 7,
+              "value": "12s",
+              "cost": 59
+            },
+            {
+              "level": 8,
+              "value": "13s",
+              "cost": 68
+            },
+            {
+              "level": 9,
+              "value": "14s",
+              "cost": 77
+            },
+            {
+              "level": 10,
+              "value": "15s",
+              "cost": 86
+            },
+            {
+              "level": 11,
+              "value": "16s",
+              "cost": 95
+            },
+            {
+              "level": 12,
+              "value": "17s",
+              "cost": 104
+            },
+            {
+              "level": 13,
+              "value": "18s",
+              "cost": 113
+            },
+            {
+              "level": 14,
+              "value": "19s",
+              "cost": 122
+            },
+            {
+              "level": 15,
+              "value": "20s",
+              "cost": 131
+            },
+            {
+              "level": 16,
+              "value": "21s",
+              "cost": 140
+            },
+            {
+              "level": 17,
+              "value": "22s",
+              "cost": 149
+            },
+            {
+              "level": 18,
+              "value": "23s",
+              "cost": 158
+            },
+            {
+              "level": 19,
+              "value": "24s",
+              "cost": 167
+            },
+            {
+              "level": 20,
+              "value": "25s",
+              "cost": 176
+            },
+            {
+              "level": 21,
+              "value": "26s",
+              "cost": 185
+            },
+            {
+              "level": 22,
+              "value": "27s",
+              "cost": 194
+            },
+            {
+              "level": 23,
+              "value": "28s",
+              "cost": 203
+            },
+            {
+              "level": 24,
+              "value": "29s",
+              "cost": 212
+            },
+            {
+              "level": 25,
+              "value": "30s",
+              "cost": 221
+            },
+            {
+              "level": 26,
+              "value": "31s",
+              "cost": 230
+            },
+            {
+              "level": 27,
+              "value": "32s",
+              "cost": 239
+            },
+            {
+              "level": 28,
+              "value": "33s",
+              "cost": 248
+            },
+            {
+              "level": 29,
+              "value": "34s",
+              "cost": 257
+            },
+            {
+              "level": 30,
+              "value": "35s",
+              "cost": 266
+            },
+            {
+              "level": 31,
+              "value": "36s",
+              "cost": 275
+            },
+            {
+              "level": 32,
+              "value": "37s",
+              "cost": 284
+            },
+            {
+              "level": 33,
+              "value": "38s",
+              "cost": 293
+            },
+            {
+              "level": 34,
+              "value": "39s",
+              "cost": 302
+            },
+            {
+              "level": 35,
+              "value": "40s",
+              "cost": 311
+            }
+          ]
+        },
+        {
+          "name": "Speed",
+          "levels": [
+            {
+              "level": 0,
+              "value": "20%",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "25%",
+              "cost": 15
+            },
+            {
+              "level": 2,
+              "value": "30%",
+              "cost": 25
+            },
+            {
+              "level": 3,
+              "value": "35%",
+              "cost": 40
+            },
+            {
+              "level": 4,
+              "value": "40%",
+              "cost": 60
+            },
+            {
+              "level": 5,
+              "value": "45%",
+              "cost": 120
+            },
+            {
+              "level": 6,
+              "value": "50%",
+              "cost": 150
+            },
+            {
+              "level": 7,
+              "value": "55%",
+              "cost": 200
+            },
+            {
+              "level": 8,
+              "value": "60%",
+              "cost": 300
+            },
+            {
+              "level": 9,
+              "value": "65%",
+              "cost": 450
+            },
+            {
+              "level": 10,
+              "value": "70%",
+              "cost": 650
+            },
+            {
+              "level": 11,
+              "value": "75%",
+              "cost": 900
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "180s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "170s",
+              "cost": 10
+            },
+            {
+              "level": 2,
+              "value": "160s",
+              "cost": 31
+            },
+            {
+              "level": 3,
+              "value": "150s",
+              "cost": 52
+            },
+            {
+              "level": 4,
+              "value": "140s",
+              "cost": 73
+            },
+            {
+              "level": 5,
+              "value": "130s",
+              "cost": 94
+            },
+            {
+              "level": 6,
+              "value": "120s",
+              "cost": 115
+            },
+            {
+              "level": 7,
+              "value": "110s",
+              "cost": 136
+            },
+            {
+              "level": 8,
+              "value": "100s",
+              "cost": 157
+            },
+            {
+              "level": 9,
+              "value": "90s",
+              "cost": 178
+            },
+            {
+              "level": 10,
+              "value": "80s",
+              "cost": 199
+            },
+            {
+              "level": 11,
+              "value": "70s",
+              "cost": 220
+            },
+            {
+              "level": 12,
+              "value": "60s",
+              "cost": 241
+            }
+          ]
+        }
+      ],
+      "plus_name": "Chrono Loop"
+    },
+    {
+      "index": 4,
+      "id": "ultimate-weapons.inner-land-mines",
+      "name": "Inner Land Mines",
+      "stats": [
+        {
+          "name": "Damage",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x10",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x11",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x13",
+              "cost": 11
+            },
+            {
+              "level": 3,
+              "value": "x16",
+              "cost": 17
+            },
+            {
+              "level": 4,
+              "value": "x20",
+              "cost": 23
+            },
+            {
+              "level": 5,
+              "value": "x26",
+              "cost": 29
+            },
+            {
+              "level": 6,
+              "value": "x34",
+              "cost": 35
+            },
+            {
+              "level": 7,
+              "value": "x43",
+              "cost": 41
+            },
+            {
+              "level": 8,
+              "value": "x55",
+              "cost": 47
+            },
+            {
+              "level": 9,
+              "value": "x69",
+              "cost": 53
+            },
+            {
+              "level": 10,
+              "value": "x87",
+              "cost": 61
+            },
+            {
+              "level": 11,
+              "value": "x108",
+              "cost": 71
+            },
+            {
+              "level": 12,
+              "value": "x134",
+              "cost": 84
+            },
+            {
+              "level": 13,
+              "value": "x164",
+              "cost": 100
+            },
+            {
+              "level": 14,
+              "value": "x200",
+              "cost": 120
+            },
+            {
+              "level": 15,
+              "value": "x243",
+              "cost": 144
+            },
+            {
+              "level": 16,
+              "value": "x293",
+              "cost": 174
+            },
+            {
+              "level": 17,
+              "value": "x352",
+              "cost": 210
+            },
+            {
+              "level": 18,
+              "value": "x421",
+              "cost": 254
+            },
+            {
+              "level": 19,
+              "value": "x502",
+              "cost": 308
+            },
+            {
+              "level": 20,
+              "value": "x597",
+              "cost": 374
+            },
+            {
+              "level": 21,
+              "value": "x708",
+              "cost": 454
+            },
+            {
+              "level": 22,
+              "value": "x838",
+              "cost": 540
+            },
+            {
+              "level": 23,
+              "value": "x989",
+              "cost": 632
+            },
+            {
+              "level": 24,
+              "value": "x1,165",
+              "cost": 730
+            },
+            {
+              "level": 25,
+              "value": "x1,370",
+              "cost": 834
+            },
+            {
+              "level": 26,
+              "value": "x1,608",
+              "cost": 944
+            },
+            {
+              "level": 27,
+              "value": "x1,886",
+              "cost": 1060
+            },
+            {
+              "level": 28,
+              "value": "x2,209",
+              "cost": 1182
+            },
+            {
+              "level": 29,
+              "value": "x2,585",
+              "cost": 1312
+            },
+            {
+              "level": 30,
+              "value": "x3,021",
+              "cost": 1448
+            },
+            {
+              "level": 31,
+              "value": "x3,776",
+              "cost": 1592
+            },
+            {
+              "level": 32,
+              "value": "x4,720",
+              "cost": 1742
+            },
+            {
+              "level": 33,
+              "value": "x5,900",
+              "cost": 1898
+            },
+            {
+              "level": 34,
+              "value": "x7,375",
+              "cost": 2060
+            },
+            {
+              "level": 35,
+              "value": "x9,219",
+              "cost": 2228
+            }
+          ]
+        },
+        {
+          "name": "Quantity",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x3",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x4",
+              "cost": 50
+            },
+            {
+              "level": 2,
+              "value": "x5",
+              "cost": 125
+            },
+            {
+              "level": 3,
+              "value": "x6",
+              "cost": 250
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "200s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "190s",
+              "cost": 8
+            },
+            {
+              "level": 2,
+              "value": "180s",
+              "cost": 24
+            },
+            {
+              "level": 3,
+              "value": "170s",
+              "cost": 40
+            },
+            {
+              "level": 4,
+              "value": "160s",
+              "cost": 56
+            },
+            {
+              "level": 5,
+              "value": "150s",
+              "cost": 72
+            },
+            {
+              "level": 6,
+              "value": "140s",
+              "cost": 88
+            },
+            {
+              "level": 7,
+              "value": "130s",
+              "cost": 104
+            },
+            {
+              "level": 8,
+              "value": "120s",
+              "cost": 120
+            },
+            {
+              "level": 9,
+              "value": "110s",
+              "cost": 136
+            },
+            {
+              "level": 10,
+              "value": "100s",
+              "cost": 152
+            },
+            {
+              "level": 11,
+              "value": "90s",
+              "cost": 168
+            },
+            {
+              "level": 12,
+              "value": "80s",
+              "cost": 184
+            },
+            {
+              "level": 13,
+              "value": "70s",
+              "cost": 200
+            },
+            {
+              "level": 14,
+              "value": "60s",
+              "cost": 216
+            },
+            {
+              "level": 15,
+              "value": "50s",
+              "cost": 232
+            }
+          ]
+        }
+      ],
+      "plus_name": "Charged Mines"
+    },
+    {
+      "index": 5,
+      "id": "ultimate-weapons.golden-tower",
+      "name": "Golden Tower",
+      "stats": [
+        {
+          "name": "Multiplier",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x5.0",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x5.8",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x6.6",
+              "cost": 13
+            },
+            {
+              "level": 3,
+              "value": "x7.4",
+              "cost": 22
+            },
+            {
+              "level": 4,
+              "value": "x8.2",
+              "cost": 32
+            },
+            {
+              "level": 5,
+              "value": "x9.0",
+              "cost": 43
+            },
+            {
+              "level": 6,
+              "value": "x9.8",
+              "cost": 55
+            },
+            {
+              "level": 7,
+              "value": "x10.6",
+              "cost": 68
+            },
+            {
+              "level": 8,
+              "value": "x11.4",
+              "cost": 82
+            },
+            {
+              "level": 9,
+              "value": "x12.2",
+              "cost": 98
+            },
+            {
+              "level": 10,
+              "value": "x13.0",
+              "cost": 116
+            },
+            {
+              "level": 11,
+              "value": "x13.8",
+              "cost": 138
+            },
+            {
+              "level": 12,
+              "value": "x14.6",
+              "cost": 162
+            },
+            {
+              "level": 13,
+              "value": "x15.4",
+              "cost": 250
+            },
+            {
+              "level": 14,
+              "value": "x16.2",
+              "cost": 350
+            },
+            {
+              "level": 15,
+              "value": "x17.0",
+              "cost": 500
+            },
+            {
+              "level": 16,
+              "value": "x17.8",
+              "cost": 700
+            },
+            {
+              "level": 17,
+              "value": "x18.6",
+              "cost": 950
+            },
+            {
+              "level": 18,
+              "value": "x19.4",
+              "cost": 1250
+            },
+            {
+              "level": 19,
+              "value": "x20.2",
+              "cost": 1600
+            },
+            {
+              "level": 20,
+              "value": "x21.0",
+              "cost": 2000
+            }
+          ]
+        },
+        {
+          "name": "Duration",
+          "levels": [
+            {
+              "level": 0,
+              "value": "15s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "16s",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "17s",
+              "cost": 14
+            },
+            {
+              "level": 3,
+              "value": "18s",
+              "cost": 23
+            },
+            {
+              "level": 4,
+              "value": "19s",
+              "cost": 32
+            },
+            {
+              "level": 5,
+              "value": "20s",
+              "cost": 41
+            },
+            {
+              "level": 6,
+              "value": "21s",
+              "cost": 50
+            },
+            {
+              "level": 7,
+              "value": "22s",
+              "cost": 59
+            },
+            {
+              "level": 8,
+              "value": "23s",
+              "cost": 68
+            },
+            {
+              "level": 9,
+              "value": "24s",
+              "cost": 77
+            },
+            {
+              "level": 10,
+              "value": "25s",
+              "cost": 87
+            },
+            {
+              "level": 11,
+              "value": "26s",
+              "cost": 98
+            },
+            {
+              "level": 12,
+              "value": "27s",
+              "cost": 110
+            },
+            {
+              "level": 13,
+              "value": "28s",
+              "cost": 123
+            },
+            {
+              "level": 14,
+              "value": "29s",
+              "cost": 137
+            },
+            {
+              "level": 15,
+              "value": "30s",
+              "cost": 152
+            },
+            {
+              "level": 16,
+              "value": "31s",
+              "cost": 168
+            },
+            {
+              "level": 17,
+              "value": "32s",
+              "cost": 185
+            },
+            {
+              "level": 18,
+              "value": "33s",
+              "cost": 203
+            },
+            {
+              "level": 19,
+              "value": "34s",
+              "cost": 222
+            },
+            {
+              "level": 20,
+              "value": "35s",
+              "cost": 242
+            },
+            {
+              "level": 21,
+              "value": "36s",
+              "cost": 263
+            },
+            {
+              "level": 22,
+              "value": "37s",
+              "cost": 285
+            },
+            {
+              "level": 23,
+              "value": "38s",
+              "cost": 308
+            },
+            {
+              "level": 24,
+              "value": "39s",
+              "cost": 332
+            },
+            {
+              "level": 25,
+              "value": "40s",
+              "cost": 356
+            },
+            {
+              "level": 26,
+              "value": "41s",
+              "cost": 380
+            },
+            {
+              "level": 27,
+              "value": "42s",
+              "cost": 404
+            },
+            {
+              "level": 28,
+              "value": "43s",
+              "cost": 428
+            },
+            {
+              "level": 29,
+              "value": "44s",
+              "cost": 452
+            },
+            {
+              "level": 30,
+              "value": "45s",
+              "cost": 476
+            },
+            {
+              "level": 31,
+              "value": "46s",
+              "cost": 530
+            },
+            {
+              "level": 32,
+              "value": "47s",
+              "cost": 614
+            },
+            {
+              "level": 33,
+              "value": "48s",
+              "cost": 728
+            },
+            {
+              "level": 34,
+              "value": "49s",
+              "cost": 872
+            },
+            {
+              "level": 35,
+              "value": "50s",
+              "cost": 1046
+            },
+            {
+              "level": 36,
+              "value": "51s",
+              "cost": 1250
+            },
+            {
+              "level": 37,
+              "value": "52s",
+              "cost": 1484
+            },
+            {
+              "level": 38,
+              "value": "53s",
+              "cost": 1748
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "300s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "290s",
+              "cost": 10
+            },
+            {
+              "level": 2,
+              "value": "280s",
+              "cost": 28
+            },
+            {
+              "level": 3,
+              "value": "270s",
+              "cost": 46
+            },
+            {
+              "level": 4,
+              "value": "260s",
+              "cost": 64
+            },
+            {
+              "level": 5,
+              "value": "250s",
+              "cost": 82
+            },
+            {
+              "level": 6,
+              "value": "240s",
+              "cost": 100
+            },
+            {
+              "level": 7,
+              "value": "230s",
+              "cost": 118
+            },
+            {
+              "level": 8,
+              "value": "220s",
+              "cost": 136
+            },
+            {
+              "level": 9,
+              "value": "210s",
+              "cost": 154
+            },
+            {
+              "level": 10,
+              "value": "200s",
+              "cost": 172
+            },
+            {
+              "level": 11,
+              "value": "190s",
+              "cost": 190
+            },
+            {
+              "level": 12,
+              "value": "180s",
+              "cost": 208
+            },
+            {
+              "level": 13,
+              "value": "170s",
+              "cost": 226
+            },
+            {
+              "level": 14,
+              "value": "160s",
+              "cost": 244
+            },
+            {
+              "level": 15,
+              "value": "150s",
+              "cost": 262
+            },
+            {
+              "level": 16,
+              "value": "140s",
+              "cost": 300
+            },
+            {
+              "level": 17,
+              "value": "130s",
+              "cost": 368
+            },
+            {
+              "level": 18,
+              "value": "120s",
+              "cost": 476
+            },
+            {
+              "level": 19,
+              "value": "110s",
+              "cost": 644
+            },
+            {
+              "level": 20,
+              "value": "100s",
+              "cost": 872
+            }
+          ]
+        }
+      ],
+      "plus_name": "Golden Combo"
+    },
+    {
+      "index": 6,
+      "id": "ultimate-weapons.poison-swamp",
+      "name": "Poison Swamp",
+      "stats": [
+        {
+          "name": "Damage",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x10",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x11",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x13",
+              "cost": 11
+            },
+            {
+              "level": 3,
+              "value": "x16",
+              "cost": 17
+            },
+            {
+              "level": 4,
+              "value": "x20",
+              "cost": 23
+            },
+            {
+              "level": 5,
+              "value": "x26",
+              "cost": 29
+            },
+            {
+              "level": 6,
+              "value": "x34",
+              "cost": 35
+            },
+            {
+              "level": 7,
+              "value": "x43",
+              "cost": 41
+            },
+            {
+              "level": 8,
+              "value": "x55",
+              "cost": 47
+            },
+            {
+              "level": 9,
+              "value": "x69",
+              "cost": 53
+            },
+            {
+              "level": 10,
+              "value": "x87",
+              "cost": 61
+            },
+            {
+              "level": 11,
+              "value": "x108",
+              "cost": 71
+            },
+            {
+              "level": 12,
+              "value": "x134",
+              "cost": 84
+            },
+            {
+              "level": 13,
+              "value": "x164",
+              "cost": 100
+            },
+            {
+              "level": 14,
+              "value": "x200",
+              "cost": 120
+            },
+            {
+              "level": 15,
+              "value": "x243",
+              "cost": 144
+            },
+            {
+              "level": 16,
+              "value": "x293",
+              "cost": 174
+            },
+            {
+              "level": 17,
+              "value": "x352",
+              "cost": 210
+            },
+            {
+              "level": 18,
+              "value": "x421",
+              "cost": 252
+            },
+            {
+              "level": 19,
+              "value": "x502",
+              "cost": 302
+            },
+            {
+              "level": 20,
+              "value": "x597",
+              "cost": 362
+            },
+            {
+              "level": 21,
+              "value": "x708",
+              "cost": 434
+            },
+            {
+              "level": 22,
+              "value": "x838",
+              "cost": 525
+            },
+            {
+              "level": 23,
+              "value": "x989",
+              "cost": 636
+            },
+            {
+              "level": 24,
+              "value": "x1,165",
+              "cost": 772
+            },
+            {
+              "level": 25,
+              "value": "x1,370",
+              "cost": 938
+            },
+            {
+              "level": 26,
+              "value": "x1,608",
+              "cost": 1134
+            },
+            {
+              "level": 27,
+              "value": "x1,886",
+              "cost": 1360
+            },
+            {
+              "level": 28,
+              "value": "x2,209",
+              "cost": 1616
+            },
+            {
+              "level": 29,
+              "value": "x2,585",
+              "cost": 1902
+            },
+            {
+              "level": 30,
+              "value": "x3,021",
+              "cost": 2228
+            },
+            {
+              "level": 31,
+              "value": "x3,776",
+              "cost": 2594
+            },
+            {
+              "level": 32,
+              "value": "x4,720",
+              "cost": 2800
+            },
+            {
+              "level": 33,
+              "value": "x5,900",
+              "cost": 3006
+            },
+            {
+              "level": 34,
+              "value": "x7,375",
+              "cost": 3212
+            },
+            {
+              "level": 35,
+              "value": "x9,219",
+              "cost": 3418
+            }
+          ]
+        },
+        {
+          "name": "Duration",
+          "levels": [
+            {
+              "level": 0,
+              "value": "30s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "35s",
+              "cost": 10
+            },
+            {
+              "level": 2,
+              "value": "40s",
+              "cost": 20
+            },
+            {
+              "level": 3,
+              "value": "45s",
+              "cost": 35
+            },
+            {
+              "level": 4,
+              "value": "50s",
+              "cost": 55
+            },
+            {
+              "level": 5,
+              "value": "55s",
+              "cost": 100
+            },
+            {
+              "level": 6,
+              "value": "60s",
+              "cost": 120
+            },
+            {
+              "level": 7,
+              "value": "65s",
+              "cost": 150
+            },
+            {
+              "level": 8,
+              "value": "70s",
+              "cost": 200
+            },
+            {
+              "level": 9,
+              "value": "75s",
+              "cost": 260
+            },
+            {
+              "level": 10,
+              "value": "80s",
+              "cost": 330
+            },
+            {
+              "level": 11,
+              "value": "85s",
+              "cost": 410
+            },
+            {
+              "level": 12,
+              "value": "90s",
+              "cost": 500
+            },
+            {
+              "level": 13,
+              "value": "95s",
+              "cost": 600
+            },
+            {
+              "level": 14,
+              "value": "100s",
+              "cost": 710
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "125s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "120s",
+              "cost": 8
+            },
+            {
+              "level": 2,
+              "value": "115s",
+              "cost": 26
+            },
+            {
+              "level": 3,
+              "value": "110s",
+              "cost": 44
+            },
+            {
+              "level": 4,
+              "value": "105s",
+              "cost": 62
+            },
+            {
+              "level": 5,
+              "value": "100s",
+              "cost": 80
+            },
+            {
+              "level": 6,
+              "value": "95s",
+              "cost": 98
+            },
+            {
+              "level": 7,
+              "value": "90s",
+              "cost": 116
+            },
+            {
+              "level": 8,
+              "value": "85s",
+              "cost": 134
+            },
+            {
+              "level": 9,
+              "value": "80s",
+              "cost": 152
+            },
+            {
+              "level": 10,
+              "value": "75s",
+              "cost": 170
+            },
+            {
+              "level": 11,
+              "value": "70s",
+              "cost": 188
+            },
+            {
+              "level": 12,
+              "value": "65s",
+              "cost": 206
+            },
+            {
+              "level": 13,
+              "value": "60s",
+              "cost": 224
+            },
+            {
+              "level": 14,
+              "value": "55s",
+              "cost": 242
+            },
+            {
+              "level": 15,
+              "value": "50s",
+              "cost": 260
+            }
+          ]
+        }
+      ],
+      "plus_name": "Death Creep"
+    },
+    {
+      "index": 7,
+      "id": "ultimate-weapons.black-hole",
+      "name": "Black Hole",
+      "stats": [
+        {
+          "name": "Size",
+          "levels": [
+            {
+              "level": 0,
+              "value": "30m",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "32m",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "34m",
+              "cost": 12
+            },
+            {
+              "level": 3,
+              "value": "36m",
+              "cost": 19
+            },
+            {
+              "level": 4,
+              "value": "38m",
+              "cost": 26
+            },
+            {
+              "level": 5,
+              "value": "40m",
+              "cost": 34
+            },
+            {
+              "level": 6,
+              "value": "42m",
+              "cost": 43
+            },
+            {
+              "level": 7,
+              "value": "44m",
+              "cost": 53
+            },
+            {
+              "level": 8,
+              "value": "46m",
+              "cost": 64
+            },
+            {
+              "level": 9,
+              "value": "48m",
+              "cost": 76
+            },
+            {
+              "level": 10,
+              "value": "50m",
+              "cost": 89
+            },
+            {
+              "level": 11,
+              "value": "52m",
+              "cost": 103
+            },
+            {
+              "level": 12,
+              "value": "54m",
+              "cost": 118
+            },
+            {
+              "level": 13,
+              "value": "56m",
+              "cost": 134
+            },
+            {
+              "level": 14,
+              "value": "58m",
+              "cost": 151
+            },
+            {
+              "level": 15,
+              "value": "60m",
+              "cost": 169
+            },
+            {
+              "level": 16,
+              "value": "62m",
+              "cost": 189
+            },
+            {
+              "level": 17,
+              "value": "64m",
+              "cost": 211
+            },
+            {
+              "level": 18,
+              "value": "66m",
+              "cost": 236
+            },
+            {
+              "level": 19,
+              "value": "68m",
+              "cost": 264
+            },
+            {
+              "level": 20,
+              "value": "70m",
+              "cost": 295
+            }
+          ]
+        },
+        {
+          "name": "Duration",
+          "levels": [
+            {
+              "level": 0,
+              "value": "15s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "16s",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "17s",
+              "cost": 14
+            },
+            {
+              "level": 3,
+              "value": "18s",
+              "cost": 23
+            },
+            {
+              "level": 4,
+              "value": "19s",
+              "cost": 32
+            },
+            {
+              "level": 5,
+              "value": "20s",
+              "cost": 41
+            },
+            {
+              "level": 6,
+              "value": "21s",
+              "cost": 50
+            },
+            {
+              "level": 7,
+              "value": "22s",
+              "cost": 59
+            },
+            {
+              "level": 8,
+              "value": "23s",
+              "cost": 68
+            },
+            {
+              "level": 9,
+              "value": "24s",
+              "cost": 77
+            },
+            {
+              "level": 10,
+              "value": "25s",
+              "cost": 86
+            },
+            {
+              "level": 11,
+              "value": "26s",
+              "cost": 95
+            },
+            {
+              "level": 12,
+              "value": "27s",
+              "cost": 104
+            },
+            {
+              "level": 13,
+              "value": "28s",
+              "cost": 113
+            },
+            {
+              "level": 14,
+              "value": "29s",
+              "cost": 122
+            },
+            {
+              "level": 15,
+              "value": "30s",
+              "cost": 131
+            },
+            {
+              "level": 16,
+              "value": "31s",
+              "cost": 165
+            },
+            {
+              "level": 17,
+              "value": "32s",
+              "cost": 224
+            },
+            {
+              "level": 18,
+              "value": "33s",
+              "cost": 308
+            },
+            {
+              "level": 19,
+              "value": "34s",
+              "cost": 417
+            },
+            {
+              "level": 20,
+              "value": "35s",
+              "cost": 551
+            },
+            {
+              "level": 21,
+              "value": "36s",
+              "cost": 710
+            },
+            {
+              "level": 22,
+              "value": "37s",
+              "cost": 894
+            },
+            {
+              "level": 23,
+              "value": "38s",
+              "cost": 1103
+            }
+          ]
+        },
+        {
+          "name": "Cooldown",
+          "levels": [
+            {
+              "level": 0,
+              "value": "200s",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "190s",
+              "cost": 10
+            },
+            {
+              "level": 2,
+              "value": "180s",
+              "cost": 28
+            },
+            {
+              "level": 3,
+              "value": "170s",
+              "cost": 46
+            },
+            {
+              "level": 4,
+              "value": "160s",
+              "cost": 64
+            },
+            {
+              "level": 5,
+              "value": "150s",
+              "cost": 82
+            },
+            {
+              "level": 6,
+              "value": "140s",
+              "cost": 100
+            },
+            {
+              "level": 7,
+              "value": "130s",
+              "cost": 118
+            },
+            {
+              "level": 8,
+              "value": "120s",
+              "cost": 136
+            },
+            {
+              "level": 9,
+              "value": "110s",
+              "cost": 154
+            },
+            {
+              "level": 10,
+              "value": "100s",
+              "cost": 172
+            },
+            {
+              "level": 11,
+              "value": "90s",
+              "cost": 190
+            },
+            {
+              "level": 12,
+              "value": "80s",
+              "cost": 208
+            },
+            {
+              "level": 13,
+              "value": "70s",
+              "cost": 226
+            },
+            {
+              "level": 14,
+              "value": "60s",
+              "cost": 244
+            },
+            {
+              "level": 15,
+              "value": "50s",
+              "cost": 262
+            }
+          ]
+        }
+      ],
+      "plus_name": "Consume"
+    },
+    {
+      "index": 8,
+      "id": "ultimate-weapons.spotlight",
+      "name": "Spotlight",
+      "stats": [
+        {
+          "name": "Multiplier",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x8.0",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x9.4",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "x10.8",
+              "cost": 13
+            },
+            {
+              "level": 3,
+              "value": "x12.2",
+              "cost": 21
+            },
+            {
+              "level": 4,
+              "value": "x13.6",
+              "cost": 30
+            },
+            {
+              "level": 5,
+              "value": "x15.0",
+              "cost": 40
+            },
+            {
+              "level": 6,
+              "value": "x16.4",
+              "cost": 52
+            },
+            {
+              "level": 7,
+              "value": "x17.8",
+              "cost": 65
+            },
+            {
+              "level": 8,
+              "value": "x19.2",
+              "cost": 80
+            },
+            {
+              "level": 9,
+              "value": "x20.6",
+              "cost": 95
+            },
+            {
+              "level": 10,
+              "value": "x22.0",
+              "cost": 112
+            },
+            {
+              "level": 11,
+              "value": "x23.4",
+              "cost": 133
+            },
+            {
+              "level": 12,
+              "value": "x24.8",
+              "cost": 150
+            },
+            {
+              "level": 13,
+              "value": "x26.2",
+              "cost": 180
+            },
+            {
+              "level": 14,
+              "value": "x27.6",
+              "cost": 220
+            },
+            {
+              "level": 15,
+              "value": "x29.0",
+              "cost": 280
+            },
+            {
+              "level": 16,
+              "value": "x30.4",
+              "cost": 320
+            },
+            {
+              "level": 17,
+              "value": "x31.8",
+              "cost": 360
+            },
+            {
+              "level": 18,
+              "value": "x33.2",
+              "cost": 420
+            },
+            {
+              "level": 19,
+              "value": "x34.6",
+              "cost": 500
+            },
+            {
+              "level": 20,
+              "value": "x36.0",
+              "cost": 600
+            },
+            {
+              "level": 21,
+              "value": "x37.4",
+              "cost": 720
+            },
+            {
+              "level": 22,
+              "value": "x38.8",
+              "cost": 850
+            },
+            {
+              "level": 23,
+              "value": "x40.2",
+              "cost": 1000
+            },
+            {
+              "level": 24,
+              "value": "x41.6",
+              "cost": 1175
+            },
+            {
+              "level": 25,
+              "value": "x43.0",
+              "cost": 1400
+            },
+            {
+              "level": 26,
+              "value": "x44.4",
+              "cost": 1650
+            },
+            {
+              "level": 27,
+              "value": "x45.8",
+              "cost": 1925
+            },
+            {
+              "level": 28,
+              "value": "x47.2",
+              "cost": 2225
+            },
+            {
+              "level": 29,
+              "value": "x48.6",
+              "cost": 2550
+            },
+            {
+              "level": 30,
+              "value": "x50.0",
+              "cost": 2900
+            }
+          ]
+        },
+        {
+          "name": "Angle",
+          "levels": [
+            {
+              "level": 0,
+              "value": "30",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "31",
+              "cost": 5
+            },
+            {
+              "level": 2,
+              "value": "32",
+              "cost": 16
+            },
+            {
+              "level": 3,
+              "value": "33",
+              "cost": 27
+            },
+            {
+              "level": 4,
+              "value": "34",
+              "cost": 38
+            },
+            {
+              "level": 5,
+              "value": "35",
+              "cost": 49
+            },
+            {
+              "level": 6,
+              "value": "36",
+              "cost": 60
+            },
+            {
+              "level": 7,
+              "value": "37",
+              "cost": 71
+            },
+            {
+              "level": 8,
+              "value": "38",
+              "cost": 82
+            },
+            {
+              "level": 9,
+              "value": "39",
+              "cost": 93
+            },
+            {
+              "level": 10,
+              "value": "40",
+              "cost": 104
+            },
+            {
+              "level": 11,
+              "value": "41",
+              "cost": 115
+            },
+            {
+              "level": 12,
+              "value": "42",
+              "cost": 126
+            },
+            {
+              "level": 13,
+              "value": "43",
+              "cost": 137
+            },
+            {
+              "level": 14,
+              "value": "44",
+              "cost": 148
+            },
+            {
+              "level": 15,
+              "value": "45",
+              "cost": 159
+            },
+            {
+              "level": 16,
+              "value": "46",
+              "cost": 170
+            },
+            {
+              "level": 17,
+              "value": "47",
+              "cost": 181
+            },
+            {
+              "level": 18,
+              "value": "48",
+              "cost": 192
+            },
+            {
+              "level": 19,
+              "value": "49",
+              "cost": 203
+            },
+            {
+              "level": 20,
+              "value": "50",
+              "cost": 214
+            },
+            {
+              "level": 21,
+              "value": "51",
+              "cost": 225
+            },
+            {
+              "level": 22,
+              "value": "52",
+              "cost": 236
+            },
+            {
+              "level": 23,
+              "value": "53",
+              "cost": 247
+            },
+            {
+              "level": 24,
+              "value": "54",
+              "cost": 258
+            },
+            {
+              "level": 25,
+              "value": "55",
+              "cost": 269
+            },
+            {
+              "level": 26,
+              "value": "56",
+              "cost": 280
+            },
+            {
+              "level": 27,
+              "value": "57",
+              "cost": 291
+            },
+            {
+              "level": 28,
+              "value": "58",
+              "cost": 302
+            },
+            {
+              "level": 29,
+              "value": "59",
+              "cost": 313
+            },
+            {
+              "level": 30,
+              "value": "60",
+              "cost": 324
+            },
+            {
+              "level": 31,
+              "value": "61",
+              "cost": 337
+            },
+            {
+              "level": 32,
+              "value": "62",
+              "cost": 352
+            },
+            {
+              "level": 33,
+              "value": "63",
+              "cost": 369
+            },
+            {
+              "level": 34,
+              "value": "64",
+              "cost": 388
+            },
+            {
+              "level": 35,
+              "value": "65",
+              "cost": 409
+            },
+            {
+              "level": 36,
+              "value": "66",
+              "cost": 432
+            },
+            {
+              "level": 37,
+              "value": "67",
+              "cost": 457
+            },
+            {
+              "level": 38,
+              "value": "68",
+              "cost": 484
+            },
+            {
+              "level": 39,
+              "value": "69",
+              "cost": 513
+            },
+            {
+              "level": 40,
+              "value": "70",
+              "cost": 544
+            },
+            {
+              "level": 41,
+              "value": "71",
+              "cost": 577
+            },
+            {
+              "level": 42,
+              "value": "72",
+              "cost": 612
+            },
+            {
+              "level": 43,
+              "value": "73",
+              "cost": 649
+            },
+            {
+              "level": 44,
+              "value": "74",
+              "cost": 688
+            },
+            {
+              "level": 45,
+              "value": "75",
+              "cost": 729
+            },
+            {
+              "level": 46,
+              "value": "76",
+              "cost": 772
+            },
+            {
+              "level": 47,
+              "value": "77",
+              "cost": 817
+            },
+            {
+              "level": 48,
+              "value": "78",
+              "cost": 864
+            },
+            {
+              "level": 49,
+              "value": "79",
+              "cost": 913
+            },
+            {
+              "level": 50,
+              "value": "80",
+              "cost": 964
+            },
+            {
+              "level": 51,
+              "value": "81",
+              "cost": 1017
+            },
+            {
+              "level": 52,
+              "value": "82",
+              "cost": 1072
+            },
+            {
+              "level": 53,
+              "value": "83",
+              "cost": 1129
+            },
+            {
+              "level": 54,
+              "value": "84",
+              "cost": 1188
+            },
+            {
+              "level": 55,
+              "value": "85",
+              "cost": 1249
+            },
+            {
+              "level": 56,
+              "value": "86",
+              "cost": 1312
+            },
+            {
+              "level": 57,
+              "value": "87",
+              "cost": 1377
+            },
+            {
+              "level": 58,
+              "value": "88",
+              "cost": 1444
+            },
+            {
+              "level": 59,
+              "value": "89",
+              "cost": 1513
+            },
+            {
+              "level": 60,
+              "value": "90",
+              "cost": 1584
+            }
+          ]
+        },
+        {
+          "name": "Quantity",
+          "levels": [
+            {
+              "level": 0,
+              "value": "x1",
+              "cost": null
+            },
+            {
+              "level": 1,
+              "value": "x2",
+              "cost": 375
+            },
+            {
+              "level": 2,
+              "value": "x3",
+              "cost": 850
+            },
+            {
+              "level": 3,
+              "value": "x4",
+              "cost": 2500
+            }
+          ]
+        }
+      ],
+      "plus_name": "Light Range"
+    }
+  ]
 }

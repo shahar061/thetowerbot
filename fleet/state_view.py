@@ -359,15 +359,16 @@ def build_next_buy(plan: Mapping[str, Any] | None, account_id: str,
 def jar_holds(route: EffectiveRoute | None) -> bool:
     """Whether the lab coin jar holds coins back from Workshop under this route."""
     rules = route.rules if route is not None else None
-    return rules is not None and rules.coins.lab_share.mode == "save_pct" and rules.labs.auto_start
+    return rules is not None and (rules.coins.lab_share.mode == "reserve_pct"
+        or rules.coins.lab_share.mode == "save_pct" and rules.labs.auto_start)
 
 
 def build_coin_split(route: EffectiveRoute | None, wallet: object, jar: int,
                      target: Mapping[str, Any] | None) -> dict[str, Any]:
     """How the coin wallet splits between the lab jar and the Workshop's budget.
 
-    The jar holds coins only under save_pct with labs auto-started - any other
-    mode empties it on the next Workshop visit - and never more than a known
+    A general reserve holds regardless of automatic lab starts. The target jar
+    holds under save_pct with labs auto-started. Both are clamped to a known
     wallet. The budget is `coin_share.workshop_ceiling`, None while the wallet
     or the route is unknown.
     """
@@ -379,7 +380,8 @@ def build_coin_split(route: EffectiveRoute | None, wallet: object, jar: int,
     if coins is not None:
         held = min(held, coins)
     jar_target = None
-    if saving and isinstance(target, Mapping) and isinstance(target.get("lab_id"), str):
+    if (saving and rules.coins.lab_share.mode == "save_pct"
+            and isinstance(target, Mapping) and isinstance(target.get("lab_id"), str)):
         lab_id, level = target["lab_id"], target.get("level")
         step = lab_catalog.level(lab_id, level) if type(level) is int else None
         jar_target = {"lab_id": lab_id, "name": _lab_name(lab_id),

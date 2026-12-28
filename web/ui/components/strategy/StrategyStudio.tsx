@@ -275,7 +275,7 @@ export function StrategyStudio({ library: initialLibrary, saved, catalog, member
         {!!choices.filter(item => !item.builtin).length && <optgroup label="Your strategies">{choices.filter(item => !item.builtin).map(item => <option key={item.id} value={item.id}>{item.name}{(drafts[item.id] ?? item).dirty ? " · draft" : ` · v${item.version}`}</option>)}</optgroup>}
       </select></label>
       <span className={styles.version}>{locked ? <LockKeyhole size={13} /> : <GitBranch size={13} />}{viewingAssignedSnapshot ? `Assigned snapshot · v${strategy.version}` : compatibility ? "Imported policy" : locked ? "Protected template" : strategy.dirty ? "Unsaved changes" : `Saved · v${strategy.version}`}</span>
-      <div className={styles.toolbarActions}><Link className={styles.button} href="/fleet/reroll/strategies/guide/"><BookOpen size={15} />How it works</Link>
+      <div className={styles.toolbarActions}><Link className={styles.button} href="/strategy/guide/"><BookOpen size={15} />How it works</Link>
         <button className={styles.button} type="button" disabled={busy} onClick={startScratch}><Plus size={15} />Create from scratch</button>
         <button className={styles.button} type="button" disabled={busy || compatibility} onClick={() => startCopy()}><Copy size={15} />Create copy</button>
         {!locked && <button className={styles.primaryButton} type="button" disabled={busy || !strategy.dirty} onClick={() => void save()}><Save size={15} />{mode === "single" ? "Save version" : "Save strategy"}</button>}

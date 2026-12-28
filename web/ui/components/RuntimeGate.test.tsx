@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RuntimeGate } from "./RuntimeGate";
 import * as api from "@/lib/api";
 
-vi.mock("@/lib/api", () => ({ fetchStatus: vi.fn(), patchControl: vi.fn(), stopBot: vi.fn() }));
+vi.mock("@/lib/api", () => ({ fetchStatus: vi.fn(), fetchHostStatus: vi.fn(), patchControl: vi.fn(), stopBot: vi.fn() }));
 
 const validStatus = (capabilities = ["control", "lifecycle", "strategies", "autopilot", "advisor"]) => ({
   bot: { running: true, since: 1, error: null },
@@ -106,4 +106,19 @@ describe("RuntimeGate", () => {
     render(<RuntimeGate><button>Action</button></RuntimeGate>);
     expect(await screen.findByText(/development UI/i)).toBeInTheDocument();
   });
+});
+
+
+it("uses local host runtime metadata for stopped worker Control without weakening compatibility checks", async () => {
+  vi.mocked(api.fetchStatus).mockRejectedValue(new Error("selected_account_not_running"));
+  vi.mocked(api.fetchHostStatus).mockResolvedValue(validStatus() as never);
+  const view = render(<RuntimeGate hostStatus><button>Start bot</button></RuntimeGate>);
+  expect(await screen.findByText("Automation enabled")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Start bot" })).toBeEnabled();
+  expect(api.fetchStatus).not.toHaveBeenCalled();
+  view.unmount();
+  vi.mocked(api.fetchHostStatus).mockResolvedValue({} as never);
+  render(<RuntimeGate hostStatus><button>Start bot</button></RuntimeGate>);
+  expect(await screen.findByText(/controls locked/i)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Start bot" })).toBeDisabled();
 });

@@ -420,3 +420,89 @@ def test_ad_free_claim_refused_before_input_is_not_latched() -> None:
     assert len(device.taps) == 1
     assert claim.observe(frame("battle_claimed"), (30, 35), device, POLICY, 2, 7, True)
     assert bus.events == [events.InGameAdGemClaimed(gems_before=843, gems_after=849, delta=6, run_id=7)]
+
+
+def test_latch_is_visible_and_releasable_while_the_tile_stays_up() -> None:
+    claim = in_game_ad.InGameAdClaim(Bus(), TEMPLATES, Reader([164]), sleep=lambda _: None)
+    claim._tile_latched = True
+    available = frame("battle_available")
+    assert claim.tile_visible(available, (30, 35))
+    assert not claim.tile_visible(frame("battle_claimed"), (30, 35))
+    assert claim.latched and not claim.observe(available, (30, 35), Device(), POLICY, 0, 7, True)
+    claim.release_latch()
+    device = Device()
+    assert claim.observe(available, (30, 35), device, POLICY, 0, 7, True)
+    assert device.taps == [(200, 1368)]
+
+
+class _Walk:
+    def __init__(self, active: bool = False) -> None:
+        self.active = active
+        self.cancelled: list[str] = []
+
+    def cancel(self, reason: str, detail: str = "") -> None:
+        self.cancelled.append(reason)
+        self.active = False
+
+
+def _bot(monkeypatch: pytest.MonkeyPatch, **walks: _Walk) -> Any:
+    import tower_bot
+    bot = tower_bot.TowerBot.__new__(tower_bot.TowerBot)
+    bot.bus = Bus()
+    for name in tower_bot._AD_CANCELLABLE_WALKS:
+        setattr(bot, name, walks.get(name, _Walk()))
+    bot.gem = _Walk()
+    bot.in_game_ad = in_game_ad.InGameAdClaim(Bus(), TEMPLATES, Reader([]), sleep=lambda _: None)
+    bot.shopping = SimpleNamespace(active=False, reconciliation_pending=False)
+    bot.autopilot = SimpleNamespace(pending=None)
+    bot.tournament_visit = bot.lab_visit = bot.card_runtime = None
+    clock = [1000.0]
+    monkeypatch.setattr(tower_bot.time, "monotonic", lambda: clock[0])
+    return bot, clock
+
+
+def test_visible_tile_held_by_a_stuck_walk_is_logged_then_cancelled(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tower_bot
+    menu = _Walk(active=True)
+    bot, clock = _bot(monkeypatch, battle_menu=menu)
+    bot._screen = frame("battle_available")
+    gate = bot._in_game_ad_gate()
+    assert gate == "battle_menu"
+    assert bot._ad_blocked_reason(gate, (30, 35)) == "battle_menu"
+    bot._note_ad_blocked("battle_menu")
+    skips = [e for e in bot.bus.events if isinstance(e, events.Skipped)]
+    assert [(s.action, s.reason) for s in skips] == [("in_game_ad", "battle_menu")]
+    clock[0] += tower_bot.AD_BLOCK_STALE_S - 1
+    bot._note_ad_blocked("battle_menu")
+    assert menu.cancelled == []
+    clock[0] += 1
+    bot._note_ad_blocked("battle_menu")
+    assert menu.cancelled == ["stale_walk"]
+    assert bot._in_game_ad_gate() is None
+
+
+def test_block_timer_restarts_when_the_tile_leaves(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tower_bot
+    menu = _Walk(active=True)
+    bot, clock = _bot(monkeypatch, battle_menu=menu)
+    bot._screen = frame("battle_claimed")
+    assert bot._ad_blocked_reason("battle_menu", (30, 35)) is None
+    bot._note_ad_blocked("battle_menu")
+    clock[0] += tower_bot.AD_BLOCK_STALE_S - 1
+    bot._note_ad_blocked(None)
+    bot._note_ad_blocked("battle_menu")
+    clock[0] += 2
+    bot._note_ad_blocked("battle_menu")
+    assert menu.cancelled == []
+
+
+def test_stale_latch_on_a_visible_tile_is_released(monkeypatch: pytest.MonkeyPatch) -> None:
+    import tower_bot
+    bot, clock = _bot(monkeypatch)
+    bot._screen = frame("battle_available")
+    bot.in_game_ad._tile_latched = True
+    assert bot._ad_blocked_reason(bot._in_game_ad_gate(), (30, 35)) == "latched"
+    bot._note_ad_blocked("latched")
+    clock[0] += tower_bot.AD_BLOCK_STALE_S
+    bot._note_ad_blocked("latched")
+    assert not bot.in_game_ad.latched

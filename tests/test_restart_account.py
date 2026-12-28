@@ -291,7 +291,23 @@ def test_a_long_battle_keeps_startup_alive_until_it_ends() -> None:
         expected_account="ACCOUNT-A", clock=clock, sleep=clock.sleep,
         observe=lambda device: replace(rows(device), observed_at=clock()))
     assert supervisor.verified == "ACCOUNT-A"
-    assert len(supervisor.progress.rearmed) == 600  # type: ignore[attr-defined]
+    assert len(supervisor.progress.rearmed) >= 600  # type: ignore[attr-defined]
+
+
+def test_each_fresh_navigation_frame_keeps_startup_alive() -> None:
+    # The walk from battle to the Account popup took ~7.5 s per observation on
+    # emulator 82, so ten menu steps outlasted the fixed 60 s startup deadline
+    # and the monitor killed the worker one screen short of the account ID.
+    device = Device()
+    clock = SteppingClock()
+    supervisor = LateSupervisor("ACCOUNT-A")
+    supervisor.progress = Progress(clock)  # type: ignore[attr-defined]
+    rows = observer([frame("home", controls={"settings": (1, 2)}), *account_rows()])
+    verify_restart_account(device=device, supervisor=supervisor,
+        expected_account="ACCOUNT-A", clock=clock, sleep=clock.sleep,
+        observe=lambda device: replace(rows(device), observed_at=clock()))
+    assert supervisor.verified == "ACCOUNT-A"
+    assert len(supervisor.progress.rearmed) >= 2  # type: ignore[attr-defined]
 
 
 def test_link_account_prompt_over_home_is_closed_mid_transition() -> None:

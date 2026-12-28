@@ -2,7 +2,10 @@
 import { useState } from 'react';
 import { gameNumber } from '@/app/fleet/reroll/workshop/workshopFormat';
 import type { ExportItem, GameExportProjection } from '@/lib/gameExport';
-export type ExportSection = 'all' | 'labs' | 'workshop' | 'cards' | 'runs' | 'tracker' | 'journal' | 'stats';
+import { GameExportOverview } from './GameExportOverview';
+import { RunPerks } from './RunPerks';
+import { RunReports } from './RunReports';
+export type ExportSection = 'all' | 'overview' | 'labs' | 'workshop' | 'cards' | 'runs' | 'tracker' | 'journal' | 'stats';
 const value = (input: unknown): string => input === null || input === undefined ? 'Unknown' : typeof input === 'boolean' ? input ? 'Yes' : 'No' : typeof input === 'number' ? input.toLocaleString(undefined, { maximumFractionDigits: 20 }) : typeof input === 'object' ? JSON.stringify(input) : String(input);
 const primaryValue = (input: unknown): string => typeof input === 'number'
   ? Math.abs(input) >= 1000 ? gameNumber(input) : input.toLocaleString(undefined, { maximumFractionDigits: 2 }) : value(input);
@@ -51,6 +54,7 @@ export function GameExportPanel({ data, section = 'all' }: { data: GameExportPro
       {!!data.warnings?.length && <details className="text-xs text-warn"><summary>Export warnings ({data.warnings.length})</summary><ul>{data.warnings.map((warning, i) => <li key={i}>{warning}</li>)}</ul></details>}
     </header>
     {data.available && <>
+      {section === 'overview' && <GameExportOverview data={data} />}
       {section === 'stats' && <section className="space-y-2"><h3 className="font-medium">Imported battle statistics</h3><Metrics items={{ 'Retained completed reports': reports.length, 'Highest reported wave': knownWaves.length ? Math.max(...knownWaves) : null, 'Reported coins total': knownCoins.length ? knownCoins.reduce((sum, coins) => sum + coins, 0) : null }} /><p className="text-xs text-muted-foreground">Totals cover retained imported reports, not lifetime game totals. Coins are known for {knownCoins.length} of {reports.length} reports.</p></section>}
       {(section === 'all' || section === 'tracker') && <Metrics items={data.wallet ?? { Wallet: null }} />}
       {(['all', 'labs', 'workshop', 'cards'] as ExportSection[]).includes(section) && <label className="block text-xs text-muted-foreground">Search exported inventory<input className="mt-1 block w-full rounded border bg-background p-2 text-sm" value={query} onChange={event => setQuery(event.target.value)} /></label>}
@@ -64,7 +68,8 @@ export function GameExportPanel({ data, section = 'all' }: { data: GameExportPro
         <h3 className="font-medium">Research levels</h3><p className="text-xs text-muted-foreground">Research progress uses the exported fraction. Unsupported values remain unknown.</p><Items items={filter(data.labs?.research ?? [])} fields={['level', 'percent_complete', 'completes_at']} /></section>}
       {includes('workshop') && <section className="space-y-2"><h3 className="font-medium">Exact Workshop levels</h3><Items items={filter(data.workshop?.upgrades ?? [])} fields={['category', 'level']} /></section>}
       {includes('cards') && <section className="space-y-2"><h3 className="font-medium">Card inventory</h3><p className="text-sm">Card slots: {value(data.cards?.slots)}</p><Items items={filter(data.cards?.items ?? [])} fields={['level', 'count', 'unlocked', 'active', 'mastery_unlocked']} /></section>}
-      {includes('runs') && <section className="space-y-2"><h3 className="font-medium">Completed battle reports</h3><p className="text-xs text-muted-foreground">Imported game reports remain available beyond the rolling game history. These reports do not establish bot actions or purchase receipts.</p>{reports.length ? reports.map(report => <details key={report.id} className="rounded border p-3 text-sm"><summary className="cursor-pointer">{time(report.battle_at)} · Tier {value(report.tier)} · Wave {value(report.wave)} · Coins {value(report.coins)}</summary><dl className="mt-3 grid gap-2 sm:grid-cols-2">{Object.entries(report.report ?? report.raw ?? report).map(([key, val]) => <div key={key} className="min-w-0 break-words"><dt className="text-xs text-muted-foreground">{key}</dt><dd className="font-mono text-xs">{value(val)}</dd></div>)}</dl></details>) : <p className="text-sm text-muted-foreground">No completed reports imported yet.</p>}</section>}
+      {(section === 'runs' || section === 'all') && run && <RunPerks mode="current" perks={run.perks} observedWave={run.observed_wave ?? run.wave} exportedAt={data.exported_at} active={run.active} />}
+      {includes('runs') && <section className="space-y-3"><h3 className="font-medium">Completed battle reports</h3><p className="text-xs text-muted-foreground">Retained official game reports. Bot sessions and action receipts are separate.</p><RunReports accountId={data.account_id} runs={reports} compact={section === 'stats'} /></section>}
       {includes('journal') && <section className="space-y-2"><h3 className="font-medium">Account changes from JSON</h3><p className="text-xs text-muted-foreground">Changes were observed between exports; only confirmed game completion events have exact event times.</p>{data.journal?.length ? data.journal.filter(entry => entry.account_id === data.account_id).map(entry => <details key={entry.id} className="rounded border p-3 text-sm"><summary className="cursor-pointer">{entry.summary}</summary><p className="mt-2 text-xs text-muted-foreground">{entry.occurred_at != null ? `Game event: ${time(entry.occurred_at)}` : `Observed between ${time(entry.observed_from)} and ${time(entry.observed_to)}`}</p><pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(entry.changes, null, 2)}</pre></details>) : <p className="text-sm text-muted-foreground">No changes observed between exports yet.</p>}</section>}
     </>}
   </section>;

@@ -4,12 +4,12 @@ import { makeAccount } from "@/app/fleet/state/fixtures";
 import { SingleEmulatorDashboard } from "./SingleEmulatorDashboard";
 
 const state = vi.hoisted(() => ({
-  selected: { key: "worker:solo", account_id: "SOLO", instance: "Solo", kind: "worker", running: false, dashboard_url: null },
+  selected: { key: "worker:solo", account_id: "SOLO", instance: "Solo", kind: "worker", running: false, dashboard_url: null as string | null },
   fetchState: vi.fn(), fetchLedger: vi.fn(),
 }));
 vi.mock("@/lib/AccountSelection", () => ({ useAccountSelection: () => ({ selected: state.selected }) }));
 vi.mock("@/lib/api", () => ({ fetchSingleAccountState: state.fetchState, fetchLedger: state.fetchLedger }));
-vi.mock("@/components/game-export/GameExportReports", () => ({ SelectedExportReport: () => <p>Official export {state.selected.account_id}</p> }));
+vi.mock("@/components/game-export/GameExportReports", () => ({ SelectedExportReport: ({ section }: { section?: string }) => <p data-testid="official-export" data-section={section}>Official export {state.selected.account_id}</p> }));
 vi.mock("./LiveMonitor", () => ({ LiveMonitor: () => <p>Device monitor mounted</p> }));
 vi.mock("./LabSavings", () => ({ LabSavings: () => <p>Lab savings controls</p> }));
 vi.mock("@/components/EmulatorRecovery", () => ({ EmulatorRecovery: () => <p>Available emulators</p> }));
@@ -23,6 +23,7 @@ beforeEach(() => {
 test("offline account still shows official reporting and controls and no device monitor", async () => {
   render(<SingleEmulatorDashboard />);
   expect(await screen.findByText("Official export SOLO")).toBeInTheDocument();
+  expect(screen.getByTestId('official-export')).toHaveAttribute('data-section', 'overview');
   expect(screen.getByRole("heading", { name: "Account overview" })).toBeInTheDocument();
   expect(screen.getByText("Lab savings controls")).toBeInTheDocument();
   expect(screen.queryByText("Device monitor mounted")).not.toBeInTheDocument();
@@ -73,4 +74,13 @@ test("live monitor can expand under the runtime lock while action controls stay 
   expect(await screen.findByText("Device monitor mounted")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Refresh overview" })).toBeDisabled();
   expect(container.querySelector("#live-monitor")).toHaveAttribute("open");
+});
+
+
+test.each([true, false])("overview exposes worker Bot controls without expanding the monitor when running=%s", async running => {
+  state.selected = { ...state.selected, running, dashboard_url: "http://127.0.0.1:10082/" };
+  render(<SingleEmulatorDashboard />);
+  await screen.findByText("Official export SOLO");
+  expect(screen.getByRole("link", { name: "Bot controls" })).toHaveAttribute("href", "http://127.0.0.1:10082/control/");
+  expect(screen.queryByText("Device monitor mounted")).not.toBeInTheDocument();
 });

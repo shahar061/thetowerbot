@@ -38,6 +38,16 @@ describe("rules", () => {
     expect(splitPreview(saving, null, 0, 2500)).toBeNull();
   });
 
+  it("general reserve holds its balance without a target or automatic lab starts", () => {
+    const rules = { ...DEFAULT_RULES, labs: { ...DEFAULT_RULES.labs, auto_start: false },
+      coins: { ...DEFAULT_RULES.coins, workshop_spend_limit_pct: 50,
+        lab_share: { mode: "reserve_pct" as const, pct: 25 } } };
+    expect(splitPreview(rules, 1000, 600, 200)).toEqual({ jar: 600, workshop: 200,
+      price: null, progress: null, paused: false });
+    expect(splitPreview(rules, 1000, 1600, null)).toMatchObject({ jar: 1000, workshop: 0 });
+    expect(splitPreview(rules, null, 600, null)).toBeNull();
+  });
+
   it("never pauses or holds a jar once auto_start is turned off", () => {
     const first = { ...DEFAULT_RULES, labs: { ...DEFAULT_RULES.labs, auto_start: false },
       coins: { ...DEFAULT_RULES.coins, lab_share: { mode: "labs_first" as const, pct: 25 } } };

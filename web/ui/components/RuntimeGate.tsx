@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { fetchStatus, patchControl, stopBot } from "@/lib/api";
+import { fetchHostStatus, fetchStatus, patchControl, stopBot } from "@/lib/api";
 import { checkRuntimeCompatibility, isRuntimeMetadata } from "@/lib/runtimeCompatibility";
 import type { RuntimeMetadata, StatusPayload } from "@/lib/types";
 
@@ -16,9 +16,11 @@ const MODE_LABELS: Record<RuntimeMetadata["readiness"]["mode"], string> = {
 export function RuntimeGate({
   children,
   pollIntervalMs = 5_000,
+  hostStatus = false,
 }: {
   children: React.ReactNode;
   pollIntervalMs?: number;
+  hostStatus?: boolean;
 }) {
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [statusError, setStatusError] = useState(false);
@@ -30,7 +32,7 @@ export function RuntimeGate({
     const poll = async () => {
       const id = ++requestId.current;
       try {
-        const next = await fetchStatus();
+        const next = await (hostStatus ? fetchHostStatus() : fetchStatus());
         if (active && id === requestId.current) {
           setStatus(next);
           setStatusError(false);
@@ -48,7 +50,7 @@ export function RuntimeGate({
       active = false;
       window.clearInterval(timer);
     };
-  }, [pollIntervalMs]);
+  }, [pollIntervalMs, hostStatus]);
 
   const compatibility = checkRuntimeCompatibility(status?.runtime);
   const loading = status === null && !statusError;

@@ -83,6 +83,82 @@ def test_workshop_paused_agrees_with_the_wallet_not_just_the_lab_state() -> None
 GS4 = coin_share.SaveTarget("labs.game-speed", 4, 50_000)
 
 
+def test_general_reserve_credits_runs_once_without_a_goal_or_automatic_labs(tmp_path: Path) -> None:
+    saving = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}},
+                   labs={"auto_start": False})
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    assert jar.credit_run(saving, 1, 400_000, 10.) == 100_000
+    # Repeated wallet scans and a retired cheap target cannot tax or cap the reserve.
+    assert jar.settle(saving, GS4, 500_000, "after-run:1", 11., retired=lambda *_: True) == 100_000
+    restarted = coin_share.LabCoinJar(tmp_path, "a1")
+    assert restarted.credit_run(saving, 1, 400_000, 12.) == 100_000
+    assert restarted.credit_run(saving, 2, 400_000, 13.) == 200_000
+    assert restarted.saved() == (200_000, None)
+    assert coin_share.workshop_ceiling(saving, 500_000, 200_000) == 300_000
+
+
+@pytest.mark.parametrize("run_id,coins", [(True, 10), (0, 10), (-1, 10),
+    (1, None), (1, True), (1, -1), (1, 1.5)])
+def test_general_reserve_rejects_unknown_or_invalid_income(tmp_path: Path,
+                                                         run_id: Any, coins: Any) -> None:
+    saving = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}})
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    assert jar.credit_run(saving, run_id, coins, 10.) == 0
+    assert not jar.path.exists()
+
+
+def test_general_reserve_preserves_coins_and_checkpoint_across_spend_and_mode_changes(tmp_path: Path) -> None:
+    saving = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}})
+    goal = route(coins={"lab_share": {"mode": "save_pct", "pct": 25}})
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    assert jar.settle(goal, GS4, 20_000, "before", 1.) == 5_000
+    assert jar.credit_run(saving, 10, 4_000, 2.) == 6_000
+    assert jar.saved() == (6_000, None)
+    assert jar.spend(71, 3.) == 5_929
+    assert jar.settle(saving, None, 100, "after-run:10", 4.) == 100
+    assert jar.amount() == 5_929
+    assert jar.settle(goal, GS4, 10_000, "after-run:11", 5.) >= 5_929
+    assert jar.settle(route(), None, 10_000, "off", 6.) == 0
+    # A zero payout still checkpoints the run; old events cannot recreate released coins.
+    assert jar.credit_run(saving, 11, 0, 7.) == 0
+    assert jar.credit_run(saving, 10, 4_000, 8.) == 0
+    assert jar.credit_run(saving, 11, 4_000, 9.) == 0
+    assert jar.credit_run(saving, 12, 4_000, 10.) == 1_000
+    assert coin_share.LabCoinJar(tmp_path, "another-account").amount(quiet=True) == 0
+
+
+def test_general_reserve_read_only_never_credits(tmp_path: Path) -> None:
+    saving = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}})
+    jar = coin_share.LabCoinJar(tmp_path, "a1", read_only=True)
+    assert jar.credit_run(saving, 1, 4_000, 1.) == 0
+    assert not jar.path.exists()
+
+
+def test_general_reserve_cannot_import_another_accounts_coins_or_checkpoint(tmp_path: Path) -> None:
+    saving = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}})
+    old = coin_share.LabCoinJar(tmp_path, "a1")
+    assert old.credit_run(saving, 50, 20_000, 1.) == 5_000
+    new = coin_share.LabCoinJar(tmp_path, "new-account")
+    assert new.credit_run(saving, 1, 1_000, 2.) == 250
+    assert json.loads(new.path.read_text())["account_id"] == "new-account"
+    assert new.credit_run(saving, 1, 1_000, 3.) == 250
+
+
+def test_general_reserve_updates_wallet_baseline_without_taxing_income_again(tmp_path: Path) -> None:
+    goal = route(coins={"lab_share": {"mode": "save_pct", "pct": 25}})
+    reserve = route(coins={"lab_share": {"mode": "reserve_pct", "pct": 25}})
+    jar = coin_share.LabCoinJar(tmp_path, "a1")
+    assert jar.settle(goal, GS4, 20_000, "after-run:1", 1.) == 5_000
+    assert jar.credit_run(reserve, 2, 4_000, 2.) == 6_000
+    assert jar.settle(reserve, None, 24_000, "after-run:2", 3.) == 6_000
+    record = json.loads(jar.path.read_text())
+    assert (record["wallet"], record["visit_key"], record["last_credited_run_id"]) == (
+        24_000, "after-run:2", 2)
+    assert "target" not in record
+    assert jar.settle(goal, GS4, 24_000, "after-run:3", 4.) == 6_000
+    assert jar.credit_run(reserve, 2, 4_000, 5.) == 6_000
+
+
 def test_settle_grows_once_per_visit(tmp_path: Path) -> None:
     jar = coin_share.LabCoinJar(tmp_path, "a1")
     saving = route(coins={"lab_share": {"mode": "save_pct", "pct": 20}})

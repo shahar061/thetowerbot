@@ -307,6 +307,19 @@ def test_the_coin_split_has_no_jar_outside_save_pct_and_no_budget_without_a_wall
     assert (unrouted["jar"], unrouted["share_mode"], unrouted["workshop_budget"]) == (0, None, None)
 
 
+def test_general_reserve_split_holds_without_auto_start_or_named_target() -> None:
+    from dataclasses import replace
+
+    effective = _effective("reserve_pct", limit=50)
+    effective = replace(effective, rules=replace(effective.rules,
+                        labs=replace(effective.rules.labs, auto_start=False)))
+    split = state_view.build_coin_split(effective, 10_000, 6_000,
+                                        {"lab_id": "labs.game-speed", "level": 5})
+    assert split["jar"] == 6_000
+    assert split["jar_target"] is None
+    assert split["workshop_budget"] == 2_000
+
+
 def test_a_new_account_with_zero_runs_has_no_tier_no_best_and_no_upgrades() -> None:
     """Review Focus: a brand-new account has not finished a single run."""
     assert state_view.build_runs([]) == []

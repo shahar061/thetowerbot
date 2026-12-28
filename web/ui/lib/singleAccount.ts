@@ -6,7 +6,7 @@ export interface SingleAccountState {
   account: FleetStateAccount | null;
 }
 
-export type LabShareMode = "when_affordable" | "save_pct" | "labs_first" | "just_in_time";
+export type LabShareMode = "when_affordable" | "save_pct" | "reserve_pct" | "labs_first" | "just_in_time";
 export interface LabSavingsSettings {
   account_id: string | null;
   worker: string | null;

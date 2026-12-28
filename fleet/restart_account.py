@@ -105,6 +105,11 @@ def verify_restart_account(
                 raise RecoveryBlocked("account navigation evidence unavailable")
             continue
         stale_observations = 0
+        # A fresh frame is progress, not a hang: one walk step can take ~7.5 s,
+        # so ten of them outlast a single fixed startup deadline. The 20-step
+        # cap still bounds the walk, and a hung capture trips its own deadline.
+        if progress is not None:
+            progress.extend_startup(_STARTUP_DEADLINE_SECONDS)
         if awaiting is not None:
             previous, destination = awaiting
             stuck = frame.screen == previous and clock() - tapped_at >= _RETAP_AFTER_SECONDS

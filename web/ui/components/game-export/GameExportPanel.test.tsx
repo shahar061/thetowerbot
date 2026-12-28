@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import { GameExportPanel } from './GameExportPanel';
 import type { GameExportProjection } from '@/lib/gameExport';
@@ -26,14 +26,31 @@ it('never renders an estimated wave for stale or disconnected source', () => {
   expect(screen.getByText(/offline/i)).toBeInTheDocument();
   expect(screen.queryByText('999')).not.toBeInTheDocument();
 });
-it('exposes full completed report fields including fractional and unknown native values', () => {
+it('exposes full completed report fields including fractional and unknown native values in the report modal', async () => {
   render(<GameExportPanel data={{ ...projection, runs: [{ id: 'r1', account_id: 'A', exported_at: 1000,
     battle_at: 900, tier: 3, wave: 100, coins: 12.75,
     report: { BossDamage: 1.125, UnknownNativeEnum: 1001, CustomReportMetric: 8.5 } }] }} section="runs" />);
+  fireEvent.click(screen.getByRole('link', { name: /Open Tier 3 wave 100 report/ }));
+  await screen.findByRole('dialog');
+  fireEvent.click(screen.getByText(/View all 3 exported fields/));
   expect(screen.getByText('BossDamage')).toBeInTheDocument();
   expect(screen.getByText('1.125')).toBeInTheDocument();
   expect(screen.getByText('UnknownNativeEnum')).toBeInTheDocument();
   expect(screen.getByText('1,001')).toBeInTheDocument();
+});
+
+it('keeps Overview to the current snapshot and three recent runs without rendering full inventories or report dumps', () => {
+  render(<GameExportPanel data={{ ...projection,
+    runs: Array.from({ length: 6 }, (_, i) => ({ id: `run-${i}`, account_id: 'A', exported_at: 1000, battle_at: i, tier: 1, wave: i + 100 })),
+    workshop: { upgrades: [{ index: 1, id: 'damage', name: 'Damage inventory', level: 99 }] },
+    journal: [{ id: 'journal', account_id: 'A', kind: 'change', summary: 'Old journal change' }],
+  }} section="overview" />);
+  expect(screen.getByRole('heading', { name: 'Current battle' })).toBeInTheDocument();
+  expect(screen.getAllByRole('link', { name: /^Open Tier/ })).toHaveLength(3);
+  expect(screen.queryByLabelText('Search exported inventory')).not.toBeInTheDocument();
+  expect(screen.queryByText('Damage inventory')).not.toBeInTheDocument();
+  expect(screen.queryByText('Old journal change')).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 it('distinguishes sampled journal intervals from exact completed lab timestamps', () => {
   render(<GameExportPanel data={{ ...projection, journal: [
@@ -60,7 +77,8 @@ it('computes statistics only from retained reports belonging to this account', (
   ] }} section="stats" />);
   expect(screen.getByText('Imported battle statistics')).toBeInTheDocument();
   expect(screen.getByText('Highest reported wave')).toBeInTheDocument();
-  expect(screen.getAllByText('55')).toHaveLength(2);
+  expect(screen.getByText('55')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /wave 55 report/ })).toBeInTheDocument();
   expect(screen.queryByText('999')).not.toBeInTheDocument();
   expect(screen.getByText(/Totals cover retained imported reports, not lifetime/)).toBeInTheDocument();
 });
@@ -82,4 +100,33 @@ it('formats verified research fractions as percentages while leaving unsupported
   ] } }} section="labs" />);
   expect(screen.getByText('21.5%')).toBeInTheDocument();
   expect(screen.getByText('Unknown (raw 50)')).toBeInTheDocument();
+});
+
+
+it('shows the current perk observation on Runs without assigning it to a historical report', async () => {
+  render(<GameExportPanel data={{ ...projection, current_run: { active: true, observed_wave: 100,
+    perks: { picks: [{ wave: 20, perk_id: 8, name: 'Current-only perk' }], reported_count: 1, levels: null, complete: true } },
+    runs: [{ id: 'r1', account_id: 'A', exported_at: 900, tier: 3, wave: 90 }],
+  }} section="runs" />);
+  const current = screen.getByRole('region', { name: 'Current battle perks' });
+  expect(within(current).getByText('Current-only perk')).toBeInTheDocument();
+  expect(within(current).getByText('Observed through wave 100')).toBeInTheDocument();
+  expect(within(current).getByText('Active at export')).toBeInTheDocument();
+  expect(within(current).getByText(/Exported/)).toHaveTextContent(new Date(1000 * 1000).toLocaleString());
+  expect(screen.getByText(/Stale/)).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: /Open Tier 3 wave 90 report/ }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('tab', { name: 'Perks & upgrades' }));
+  expect(within(dialog).queryByText('Current-only perk')).not.toBeInTheDocument();
+  expect(within(dialog).getByText('No perk observations matched to this run')).toBeInTheDocument();
+});
+
+it('describes inactive exports and omits the current perk section when there is no current run', () => {
+  const { rerender } = render(<GameExportPanel data={{ ...projection, current_run: { active: false, wave: 15,
+    perks: { picks: [], reported_count: 0, levels: [], complete: true } } }} section="runs" />);
+  const current = screen.getByRole('region', { name: 'Current battle perks' });
+  expect(within(current).getByText('No active battle at export')).toBeInTheDocument();
+  expect(within(current).getByText('No perks picked at this observation')).toBeInTheDocument();
+  rerender(<GameExportPanel data={{ ...projection, current_run: undefined }} section="runs" />);
+  expect(screen.queryByRole('region', { name: 'Current battle perks' })).not.toBeInTheDocument();
 });

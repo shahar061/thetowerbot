@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, RefreshCw, Radio, Monitor } from "lucide-react";
+import { ArrowUpRight, RefreshCw, Monitor } from "lucide-react";
 import { SelectedExportReport } from "@/components/game-export/GameExportReports";
 import { EmulatorRecovery } from "@/components/EmulatorRecovery";
 import { LedgerEntries } from "@/components/LedgerEntries";
 import { RemoteDeviceView } from "@/components/RemoteDeviceView";
 import { SectionCard } from "@/components/ui/section-card";
 import { fetchSingleAccountState, fetchLedger, type AccountChoice } from "@/lib/api";
+import { workerControlUrl } from "@/lib/botControls";
 import { useAccountSelection } from "@/lib/AccountSelection";
 import { groupLines, balancedCurrencies } from "@/lib/ledger";
 import { usePageVisible } from "@/lib/usePageVisible";
@@ -74,15 +75,16 @@ function AccountDashboard({ selected }: { selected: AccountChoice }): React.JSX.
   const entries = allEntries.filter(entry => kind === null || entry.head.kind === kind).slice(0, 20);
   const kinds = [...new Set(allEntries.map(entry => entry.head.kind))];
   const live = account?.online && account.bot.live;
+  const controlUrl = workerControlUrl(selected);
 
   return <div className="single-dashboard mx-auto flex w-full max-w-[1800px] min-w-0 flex-col gap-5">
     <header className="sd-hero">
       <div className="min-w-0">
-        <p className="sd-eyebrow"><Radio size={13} aria-hidden="true" /> SINGLE EMULATOR</p>
         <h1>Account overview</h1>
         <p className="mt-1 text-sm text-muted-foreground">Your tower, from the next upgrade to the next lab.</p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {controlUrl && <a href={controlUrl} className="sd-button">Bot controls <ArrowUpRight size={14} aria-hidden="true" /></a>}
         <span className={`rounded-full border px-3 py-1.5 text-xs ${live ? "border-live/30 bg-live-surface text-live" : "text-muted-foreground"}`}>
           {live ? "Live account" : "Saved account"}
         </span>
@@ -109,7 +111,7 @@ function AccountDashboard({ selected }: { selected: AccountChoice }): React.JSX.
     </div>}
 
     <section id="account-state" aria-label="Account state" className="fs-root sd-state scroll-mt-24">
-      <SelectedExportReport />
+      <SelectedExportReport section="overview" />
     </section>
 
     <section id="lab-jar" aria-label="Lab jar settings" className="scroll-mt-24">

@@ -147,8 +147,9 @@ class ProgressRecorder:
     def extend_startup(self, deadline_seconds: float) -> None:
         """Re-arm the startup deadline after fresh evidence of a deliberate wait.
 
-        Only the account walk waiting out a live battle calls this, after a
-        completed capture, so a hung capture still trips its own deadline.
+        Only the account walk calls this - while waiting out a live battle and
+        after each fresh navigation frame - always after a completed capture,
+        so a hung capture still trips its own deadline.
         """
         if deadline_seconds <= 0 or not math.isfinite(deadline_seconds):
             raise ValueError('finite deadline required')

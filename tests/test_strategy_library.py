@@ -12,6 +12,20 @@ from fleet.build_route_store import RouteUnavailable
 from fleet.strategy_library import StrategyLibrary, LibraryConflict
 
 
+def test_perk_policy_versions_stay_immutable_and_save_does_not_assign(tmp_path: Path) -> None:
+    library = StrategyLibrary(tmp_path)
+    baseline = library.read()["templates"][0]["baseline"]
+    baseline["perks"] = {"priority": [10, 3], "bans": [5]}
+    first = library.save(expected_revision=0, name="Perks", source_template="opening", baseline=baseline)
+    strategy_id = first["strategies"][0]["id"]
+    baseline["perks"] = {"priority": [3, 10], "bans": [5, 46]}
+    library.save(expected_revision=1, name="Perks", source_template="opening", baseline=baseline,
+                 strategy_id=strategy_id)
+    assert library.version(strategy_id, 1)["baseline"]["perks"] == {"priority": [10, 3], "bans": [5]}
+    assert library.version(strategy_id, 2)["baseline"]["perks"] == baseline["perks"]
+    assert not (tmp_path / "build-route.json").exists()
+
+
 def test_card_program_pinned_to_saved_library_version(tmp_path: Path) -> None:
     library = StrategyLibrary(tmp_path)
     baseline = library.read()["templates"][0]["baseline"]

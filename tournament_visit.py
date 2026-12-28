@@ -27,6 +27,7 @@ class TournamentVisit:
         self._return_tapped = False
         self._entry_retries = 0
         self._entry_tap_at: float | None = None
+        self._reconcile_tap_at = float('-inf')
         if self.in_run:
             # Purchase proof is observed on a later frame. A restart cannot
             # know whether an unreceipted tap spent cash; end the opening.
@@ -73,6 +74,7 @@ class TournamentVisit:
 
     _ENTRY_RETRY_AFTER_S = 30.0
     _ENTRY_RETRY_LIMIT = 3
+    _RECONCILE_RETRY_S = 10.0
 
     def _retry_entry(self, attempt: Any, page: Any, device: Any, now: float) -> bool:
         """Re-tap BATTLE when an entry tap was swallowed (e.g. by a modal).
@@ -191,6 +193,15 @@ class TournamentVisit:
                 device.click(*page.return_to_game.point)
                 return True
             return False
+        if reading.menu is not None and attempt is not None and attempt.stage == 'entry_pending' \
+                and now - self._reconcile_tap_at >= self._RECONCILE_RETRY_S:
+            # The entry was never confirmed (a swallowed tap, a restart, or a
+            # round played by hand). Only the join page's ticket count can
+            # settle it: 0 spent it, 1 lets BATTLE be retried.
+            self._reconcile_tap_at = now
+            self.reason = 'reconciling_entry'
+            device.click(*reading.menu.point)
+            return True
         if reading.menu is not None and attempt is None and self.due(now):
             self._opened = True
             device.click(*reading.menu.point)

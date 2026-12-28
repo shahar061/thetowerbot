@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   fetchControl: vi.fn(),
   patchControl: vi.fn(),
   fetchStatus: vi.fn(),
+  fetchHostStatus: vi.fn(),
   startBot: vi.fn(),
   stopBot: vi.fn(),
   shutdown: vi.fn(),
@@ -48,7 +49,7 @@ beforeEach(() => {
   api.fetchControl.mockResolvedValue({
     paused: false, strategy, affordability_available: ["digits", "brightness"],
   });
-  api.fetchStatus.mockResolvedValue({ bot: { running: false, since: null, error: null } });
+  api.fetchHostStatus.mockResolvedValue({ bot: { running: false, since: null, error: null } });
   api.startBot.mockResolvedValue({ running: true, since: 1, error: null });
   api.stopBot.mockResolvedValue({ running: false, since: null, error: null });
   api.patchControl.mockImplementation((p: Record<string, unknown>) =>
@@ -72,7 +73,7 @@ describe("ControlPage", () => {
   });
 
   it("offers Stop when the bot is running", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => expect(screen.getByText("Stop bot")).toBeTruthy());
     expect(screen.queryByText("Start")).toBeNull();
@@ -101,8 +102,8 @@ describe("ControlPage", () => {
     // running; a red banner over a running bot is a lie the poll then
     // contradicts two seconds later without clearing it.
     api.startBot.mockRejectedValue(new ApiError(409, "the bot is already running"));
-    api.fetchStatus.mockResolvedValueOnce({ bot: { running: false, since: null, error: null } });
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValueOnce({ bot: { running: false, since: null, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => screen.getByText("Start"));
     fireEvent.click(screen.getByText("Start"));
@@ -118,7 +119,7 @@ describe("ControlPage", () => {
     // offers Start for a bot that may well be running. Saying nothing was
     // the bug; one blip is not enough to say it.
     vi.useFakeTimers();
-    api.fetchStatus.mockRejectedValue(new Error("network"));
+    api.fetchHostStatus.mockRejectedValue(new Error("network"));
     render(<ControlPage />);
     await act(async () => {
       // Ticks at 0ms, 2000ms and 4000ms - three consecutive failures.
@@ -129,7 +130,7 @@ describe("ControlPage", () => {
 
   it("does not call itself stale on a single failed poll", async () => {
     vi.useFakeTimers();
-    api.fetchStatus.mockRejectedValueOnce(new Error("network"));
+    api.fetchHostStatus.mockRejectedValueOnce(new Error("network"));
     render(<ControlPage />);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(500);
@@ -144,14 +145,14 @@ describe("ControlPage", () => {
   });
 
   it("enables Pause once the bot is running", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => screen.getByText("Pause"));
     expect(screen.getByText("Pause").hasAttribute("disabled")).toBe(false);
   });
 
   it("pause is a control patch, not a lifecycle call", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => screen.getByText("Pause"));
     fireEvent.click(screen.getByText("Pause"));
@@ -160,7 +161,7 @@ describe("ControlPage", () => {
   });
 
   it("renders the server's returned pause state, not an optimistic flip", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => screen.getByText("Pause"));
     fireEvent.click(screen.getByText("Pause"));
@@ -184,7 +185,7 @@ describe("ControlPage", () => {
   });
 
   it("surfaces the server's reason on a rejected pause patch and leaves the displayed state unchanged", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     api.patchControl.mockRejectedValue(new Error("control locked: another client is editing"));
     render(<ControlPage />);
     await waitFor(() => screen.getByText("Pause"));
@@ -259,7 +260,7 @@ describe("ControlPage", () => {
   // -- game speed -----------------------------------------------------------
 
   it("sends a speed-up command", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => screen.getByLabelText("Speed up"));
 
@@ -269,7 +270,7 @@ describe("ControlPage", () => {
   });
 
   it("sends a speed-down command", async () => {
-    api.fetchStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
+    api.fetchHostStatus.mockResolvedValue({ bot: { running: true, since: 1, error: null } });
     render(<ControlPage />);
     await waitFor(() => screen.getByLabelText("Speed down"));
 
@@ -298,4 +299,14 @@ describe("ControlPage", () => {
 
     expect(screen.getByLabelText("Speed up").hasAttribute("disabled")).toBe(true);
   });
+});
+
+
+it("reads local host status so stopped worker controls can offer Start", async () => {
+  api.fetchStatus.mockRejectedValue(new Error("selected_account_not_running"));
+  api.fetchHostStatus.mockResolvedValue({ bot: { running: false, since: null, error: null } });
+  render(<ControlPage />);
+  await screen.findByText("Start");
+  expect(api.fetchHostStatus).toHaveBeenCalled();
+  expect(api.fetchStatus).not.toHaveBeenCalled();
 });

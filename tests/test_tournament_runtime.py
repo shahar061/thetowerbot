@@ -43,12 +43,32 @@ def test_free_entry_latches_mode_and_verified_receipts(tmp_path: Path, monkeypat
     bot.bus.publish(events.BattlePurchased(item='Health', upgrade_id='health', price=10, value=100))
     assert visit.store.pending().growth_index == 1
     assert visit.policy({}, {'wave': 1}).rules[0].upgrade_id == 'attack_speed'
+    from unittest.mock import MagicMock
+    reserve = MagicMock()
+    monkeypatch.setattr(bot, '_reserve_run_income', reserve, raising=False)
     handled, _ = advance(bot, 'tournament_stats')
     assert handled
     ended = recorder.of(events.RunEnded)[0]
     assert ended.tournament and ended.tier is None and ended.rank == 30
+    reserve.assert_called_once()
+    credited = reserve.call_args.args[0]
+    assert (credited.run_id, credited.coins, credited.tournament) == (ended.run_id, ended.coins, True)
     assert bot._best_wave is None
     assert visit.store.conn.execute('SELECT COUNT(*) FROM ledger WHERE kind=?', ('TOURNAMENT_PAYOUT',)).fetchone()[0] == 1
+
+
+def test_unowned_heat_popup_is_closed_then_battle_entered(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # A Free Ticket claim lands on the join page under the Heat modal without
+    # the visit having opened it: the modal must still be closed, then BATTLE.
+    monkeypatch.setattr('tower_bot.time.time', lambda: 1791590400)
+    bot, _, device = configured(tmp_path)
+    handled, _ = advance(bot, 'tournament_heat_popup')
+    assert handled and device.click.call_count == 1
+    x, y = device.click.call_args.args
+    assert 940 < x < 1020 and 380 < y < 460
+    advance(bot, 'tournament_join_ticket_1')
+    assert device.click.call_count == 2
+    assert bot.tournament_visit.reason == 'awaiting_entry'
 
 
 def test_pause_and_changed_account_never_authorize_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

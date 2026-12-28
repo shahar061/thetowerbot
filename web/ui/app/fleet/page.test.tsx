@@ -4,7 +4,7 @@ import FleetPage from "./page";
 const redirect = vi.fn();
 vi.mock("next/navigation", () => ({ redirect: (path: string) => redirect(path) }));
 
-test("Fleet opens the manual Reroll pool", () => {
+test("the old Fleet entry opens the default overview", () => {
   FleetPage();
-  expect(redirect).toHaveBeenCalledWith("/fleet/reroll/");
+  expect(redirect).toHaveBeenCalledWith("/");
 });

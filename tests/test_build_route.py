@@ -14,6 +14,30 @@ def _route() -> dict[str, object]:
     return RouteDocument.compatibility().to_dict()
 
 
+def test_desired_perk_policy_is_optional_and_roundtrips() -> None:
+    raw = _route()
+    assert "perks" not in raw["baseline"]
+    raw["baseline"]["perks"] = {"priority": [10, 3, 41], "bans": [5, 46]}
+    assert RouteDocument.from_dict(raw).to_dict()["baseline"]["perks"] == raw["baseline"]["perks"]
+
+
+@pytest.mark.parametrize("policy", [
+    {"priority": [10, 10], "bans": []},
+    {"priority": [], "bans": [5, 5]},
+    {"priority": [5], "bans": [5]},
+    {"priority": [15], "bans": []},
+    {"priority": [True], "bans": []},
+    {"priority": [3.0], "bans": []},
+    {"priority": [], "bans": [50]},
+    {"priority": [], "bans": [], "auto_pick": True},
+])
+def test_invalid_desired_perk_policy_is_rejected(policy: dict[str, object]) -> None:
+    raw = _route()
+    raw["baseline"]["perks"] = policy
+    with pytest.raises(ValueError):
+        RouteDocument.from_dict(raw)
+
+
 def test_compatibility_route_round_trips_without_changing_current_spending() -> None:
     route = RouteDocument.compatibility()
     assert route.revision == 0

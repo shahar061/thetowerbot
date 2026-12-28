@@ -137,6 +137,11 @@ _FAILED_MILESTONES_RETRY_SECONDS = 60.
 # the same (slot, research, level, revision) and slot evidence until this passes.
 LAB_ACTION_BACKOFF_SECONDS = 900.
 LAB_DIRECT_CHECK_SECONDS = 300.
+GAME_CHECK_INTERVAL_S = 30.
+AD_BLOCK_STALE_S = 300.
+# Walks a visible gem tile may cancel once they hold it for AD_BLOCK_STALE_S.
+_AD_CANCELLABLE_WALKS = ("collection", "visit", "claim", "milestones_claim",
+                         "cards_intro", "battle_menu", "perks")
 # A lab the picker failed to find this many times in a row is skipped this long.
 LAB_PICKER_SKIP_SECONDS = 1800.
 LAB_PICKER_FAILURES_TO_SKIP = 2
@@ -263,6 +268,7 @@ class TowerBot:
         if account_state is not None and isinstance(safety_journal, transactions.TransactionJournal):
             account_state.attach_safety_storage(safety_journal.path)
         self.reroll_progress = reroll_progress
+        self._pending_run_income: tuple[Callable[[int, int | None], None], events.RunEnded] | None = None
         self.strategy_execution = strategy_execution
         self.lab_runtime = None
         self.maintenance = MaintenanceSchedule()
@@ -663,8 +669,10 @@ class TowerBot:
                 config.Rect(b.rect.x+970,b.rect.y+95,b.rect.w,b.rect.h)) for b in ocr.read(crop))
             boxes += extra
             parsed = scan(self.screen, boxes)
+        # The Heat modal covers the join page; it must count as tournament
+        # navigation or nothing closes it and BATTLE is never reached.
         relevant = bool(parsed.page or parsed.stats or parsed.username or parsed.profile
-                        or parsed.buy_ticket or parsed.hud_marker)
+                        or parsed.buy_ticket or parsed.hud_marker or parsed.heat_close)
         if visit is None:
             return relevant or self._run_tournament is not None or self.tournament_visit is not None and self.tournament_visit.owns_navigation, reading
         if settings.paused:
@@ -694,10 +702,12 @@ class TowerBot:
             ended = self.runs.transition(screens.ScreenState.GAME_OVER, time.monotonic())
             attempt = visit.store.pending()
             if ended is not None:
-                self.bus.publish(dataclasses.replace(ended, tournament=True,
+                completed = dataclasses.replace(ended, tournament=True,
                     league=result.league or attempt.league, rank=result.rank,
                     wave=result.wave, coins=result.coins, ad_coins=result.ad_coins,
-                    killed_by=result.killed_by, tier=None, abandoned=False))
+                    killed_by=result.killed_by, tier=None, abandoned=False)
+                self._reserve_run_income(completed)
+                self.bus.publish(completed)
                 self._run_tournament = None
                 self.autopilot.suspend("Tournament result", clear_battle=True)
         if parsed.hud_marker and visit.in_run:
@@ -737,6 +747,29 @@ class TowerBot:
                     event.run_id, self.push_runs.snapshot()["mode"],
                     self.push_runs.state.target_tier, self.push_runs.snapshot()["farms_remaining"])
         return dataclasses.replace(event, purpose=purpose)
+
+    def _reserve_run_income(self, event: events.RunEnded) -> None:
+        if event.abandoned or type(event.coins) is not int or event.coins < 0:
+            return
+        coordinator = self.plan_coordinator
+        credit = getattr(coordinator, "note_run_income", None)
+        if callable(credit):
+            self._try_run_income(credit, event)
+
+    def _try_run_income(self, credit: Callable[[int, int | None], None], event: events.RunEnded) -> bool:
+        try:
+            credit(event.run_id, event.coins)
+        except OSError:
+            first_failure = self._pending_run_income is None
+            self._pending_run_income = (credit, event)
+            self._progress_wait = ('lab_reserve_write', 'the lab reserve can be saved', time.time() + 5)
+            if first_failure:
+                logger.exception("Lab reserve write failed; holding automation until retry succeeds",
+                                 extra={"run_id": event.run_id})
+                self.bus.publish(events.BotError(message="Could not save the lab reserve. Automation is waiting to retry."))
+            return False
+        self._pending_run_income = None
+        return True
 
     def _finish_run(self, event: events.RunEnded) -> None:
         if event.tournament:
@@ -1432,6 +1465,70 @@ class TowerBot:
             return False
         return panel_visible(reads.screen, boxes)
 
+    def _in_game_ad_gate(self) -> str | None:
+        """What holds the six-gem tile back this scan (None: free to observe).
+
+        Same conditions as _any_walk_active() plus the purchase gates, named
+        so a visible but unclaimed tile can say what blocked it.
+        """
+        if self.gem.active:
+            return "gem_claim"
+        if self.shopping.active or self.shopping.reconciliation_pending:
+            return "shopping"
+        if self.autopilot.pending is not None:
+            return "autopilot_pending"
+        if self.in_game_ad.active:
+            return "in_game_ad"
+        for name in _AD_CANCELLABLE_WALKS:
+            if getattr(self, name).active:
+                return name
+        if self.tournament_visit is not None and self.tournament_visit.owns_navigation:
+            return "tournament_visit"
+        if getattr(self, "card_runtime", None) is not None and self.card_runtime.active:
+            return "card_runtime"
+        if self.lab_visit is not None and self.lab_visit.active:
+            return "lab_visit"
+        return None
+
+    def _ad_blocked_reason(self, gate: str | None, anchor: tuple[int, int] | None) -> str | None:
+        """Why a visible six-gem tile was not tapped, or None if none is up."""
+        if gate == "in_game_ad" or not self.in_game_ad.tile_visible(self.screen, anchor):
+            return None
+        if gate is not None:
+            return gate
+        return "latched" if self.in_game_ad.latched else None
+
+    def _note_ad_blocked(self, reason: str | None) -> None:
+        """Log what blocks a visible gem tile; clear a block that never ends.
+
+        A walk that stays active through minutes of in-run frames, or a
+        latch on a tile that never left the screen, would otherwise hold the
+        tile back until the process restarts.
+        """
+        now = time.monotonic()
+        if reason is None:
+            self._ad_blocked = None
+            return
+        blocked = getattr(self, "_ad_blocked", None)
+        if blocked is None or blocked[0] != reason:
+            self._ad_blocked = (reason, now)
+            self.bus.publish(events.Skipped(action="in_game_ad", reason=reason,
+                                            detail="Gem ad visible but held by " + reason))
+            return
+        if now - blocked[1] < AD_BLOCK_STALE_S:
+            return
+        self._ad_blocked = (reason, now)
+        if reason == "latched":
+            logger.warning("Gem ad tile stayed latched for %.0fs; releasing it", AD_BLOCK_STALE_S)
+            self.in_game_ad.release_latch()
+        elif reason in _AD_CANCELLABLE_WALKS:
+            logger.warning("Gem ad held by %s for %.0fs of in-run frames; cancelling it",
+                           reason, AD_BLOCK_STALE_S)
+            getattr(self, reason).cancel("stale_walk",
+                                         "Active through minutes of in-run frames")
+        else:
+            logger.warning("Gem ad held by %s for %.0fs", reason, AD_BLOCK_STALE_S)
+
     def _any_walk_active(self) -> bool:
         return (self.collection.active or self.visit.active
                 or self.claim.active or self.milestones_claim.active
@@ -1585,6 +1682,30 @@ class TowerBot:
         if key != self._recovery_status_key:
             self._recovery_status_key = key
             self.bus.publish(events.RecoveryStatusChanged(status=status))
+
+    def _relaunch_closed_game(self) -> bool:
+        """Relaunch the game when an unknown screen is really another app.
+
+        Checked at most every GAME_CHECK_INTERVAL_S while the screen is
+        unknown, so a closed game is reopened within seconds instead of the
+        stall watchdog pausing the bot on the launcher five minutes later.
+        """
+        now = time.monotonic()
+        if now - getattr(self, "_game_checked_at", float("-inf")) < GAME_CHECK_INTERVAL_S:
+            return False
+        self._game_checked_at = now
+        relaunch = getattr(self.supervisor, "relaunch_closed_game", None)
+        if not callable(relaunch):
+            return False
+        try:
+            relaunched = relaunch()
+        except Exception:  # noqa: BLE001 - the stall watchdog stays the fallback
+            logger.exception("Could not relaunch the game")
+            return False
+        if relaunched:
+            logger.warning("The game was not in the foreground; relaunched it")
+            self._cancel_walks("game_relaunched", "The game closed and was relaunched")
+        return relaunched
 
     def _pause_for_stall(self, boxes: tuple[ocr.TextBox, ...]) -> None:
         """Give up on a stall: keep the evidence, pause, and say so."""
@@ -2166,6 +2287,8 @@ class TowerBot:
         the loop breaks at the top of the next iteration having already
         started run N+1 in the emulator.
         """
+        if self._pending_run_income is not None and not self._try_run_income(*self._pending_run_income):
+            return False
         started = time.monotonic()
         self._bind_notification_scope()
         self._settle_milestones_attempt()
@@ -2401,7 +2524,8 @@ class TowerBot:
                 from tournament_screen import scan as tournament_scan
                 tournament_reading = tournament_scan(self.screen, boxes)
                 if any((tournament_reading.page, tournament_reading.stats, tournament_reading.username,
-                        tournament_reading.profile, tournament_reading.buy_ticket, tournament_reading.hud_marker)):
+                        tournament_reading.profile, tournament_reading.buy_ticket, tournament_reading.hud_marker,
+                        tournament_reading.heat_close)):
                     observed_screen = "TOURNAMENT"
                 online_required, session_conflict = popup_flags(boxes)
                 readable = True
@@ -2429,6 +2553,9 @@ class TowerBot:
                             ready=False, readable=readable, boxes=preflight_boxes or (),
                             unrenamed=unrenamed_screen)
                 else:
+                    if unrenamed_screen == "UNKNOWN" and self._relaunch_closed_game():
+                        self.stall_watchdog.reset()
+                        return True
                     reason = recovery_status().reason
                     if (recovery_escape is not None and unrenamed_screen == "UNKNOWN"
                             and reason != "action_no_effect"):
@@ -2686,6 +2813,7 @@ class TowerBot:
                             self._tier_best_wave.get(run_event.tier, 0)
                         ):
                             self._tier_best_wave[run_event.tier] = run_event.wave
+                    self._reserve_run_income(run_event)
                     self._finish_run(run_event)
                 self.bus.publish(run_event)
                 if isinstance(run_event, events.RunEnded) and run_event.tournament:
@@ -3294,14 +3422,13 @@ class TowerBot:
 
             # The six-gem video tile is a battle HUD action. Once tapped,
             # its claim walk owns every frame, including unclassified ads.
-            if (not self.gem.active and not self.shopping.active
-                    and not self.shopping.reconciliation_pending
-                    and self.autopilot.pending is None
-                    and not self._any_walk_active()
+            ad_gate = self._in_game_ad_gate()
+            if (ad_gate is None
                     and self.in_game_ad.observe(
                         self.screen, cash_anchor, self.device,
                         settings.strategy, time.time(), self.runs.current_id,
                         True)):
+                self._note_ad_blocked(None)
                 if self.frames is not None:
                     self.frames.set_boxes([])
                 self.bus.publish(events.ScanCompleted(
@@ -3309,6 +3436,7 @@ class TowerBot:
                     duration_ms=(time.monotonic() - started) * 1000,
                     wallet=self.wallet, wave=self._reported_wave(state)))
                 return True
+            self._note_ad_blocked(self._ad_blocked_reason(ad_gate, cash_anchor))
 
             # The in-battle menu's badged hamburger, opportunistic like the
             # gem above: only when nothing else already owns the tap (a
