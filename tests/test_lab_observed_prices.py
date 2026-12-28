@@ -12,13 +12,13 @@ def test_only_observations_that_differ_from_the_catalog_are_listed() -> None:
     state = StarterState({}, {
         "labs.attack-speed": RehearsedLab("rehearsed", level=1, price=attack_speed_level.coins, seconds=float(attack_speed_level.seconds)),
         "labs.damage": RehearsedLab("rehearsed", level=1, price=damage_level.coins, seconds=float(damage_level.seconds) + 99),
-        "labs.ban-perks": RehearsedLab("needs_review", level=1, price=5000, seconds=60.),
+        "labs.super-tower-bonus": RehearsedLab("needs_review", level=1, price=5000, seconds=60.),
         "labs.health": RehearsedLab("missing", misses=(1.,)),
     })
     rows = differences(state)
     assert [(row["lab_id"], row["field"]) for row in rows] == [
-        ("labs.ban-perks", "coins"), ("labs.damage", "seconds")]
-    assert rows[1]["observed"] == float(damage_level.seconds) + 99 and rows[1]["catalog"] is not None
+        ("labs.damage", "seconds"), ("labs.super-tower-bonus", "coins")]
+    assert rows[0]["observed"] == float(damage_level.seconds) + 99 and rows[0]["catalog"] is not None
 
 
 def test_an_abbreviated_price_within_its_rounding_is_not_a_difference() -> None:

@@ -1307,6 +1307,11 @@ class LabVisit:
             if self._state == 'picker':
                 target = selected.research if selected is not None else 'labs.game-speed'
                 self._save_evidence(f"lab-picker-timeout-{target}", self._capture_at, self._picker_frames)
+            elif self._state == 'home' and home.page:
+                # Some card on the page was not understood: say which, and keep one picture a day.
+                logger.warning("Labs page not understood: %s", [
+                    (job.slot, job.status, job.raw_name) for job in self._reading.jobs])
+                self._save_evidence("lab-home-timeout", self._capture_at // 86400 * 86400, [screen])
             outcome = self._outcome or timeout
             if self._state != 'return' and outcome.status == 'started':
                 # A start proven earlier in this visit keeps its result; this attempt rides along.
