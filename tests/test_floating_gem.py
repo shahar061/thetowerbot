@@ -239,3 +239,32 @@ def test_finds_the_real_gem_beside_a_half_hidden_boss():
 
     assert sighting is not None
     assert abs(sighting.point[0] - 301) <= 15 and abs(sighting.point[1] - 389) <= 15
+
+
+def test_picks_the_gem_over_a_larger_swirl_of_the_same_dim_colour():
+    # Late battles draw pink arcs in the gem's hue and brightness.
+    screen = paint_gem(frame("in_run_early.png"), (745, 900))
+    glow = tuple(int(c) for c in cv2.cvtColor(
+        np.uint8([[(151, 198, 130)]]), cv2.COLOR_HSV2BGR)[0, 0])
+    cv2.ellipse(screen, (540, 760), (230, 230), 0, 100, 190, glow, 14)
+
+    sighting = floating_gem.find(screen, anchor_of(screen))
+
+    assert sighting is not None and sighting.clear
+    assert abs(sighting.point[0] - 745) <= 4 and abs(sighting.point[1] - 900) <= 4
+
+
+def test_a_swirl_alone_is_only_a_guess():
+    screen = frame("in_run_early.png")
+    glow = tuple(int(c) for c in cv2.cvtColor(
+        np.uint8([[(151, 198, 130)]]), cv2.COLOR_HSV2BGR)[0, 0])
+    cv2.ellipse(screen, (540, 760), (230, 230), 0, 100, 190, glow, 14)
+
+    sighting = floating_gem.find(screen, anchor_of(screen))
+
+    assert sighting is not None and not sighting.clear
+
+
+def test_the_real_gem_has_the_outline():
+    screen = frame(WITH_GEM)
+    assert floating_gem.find(screen, anchor_of(screen)).clear
