@@ -20,7 +20,7 @@ from uuid import uuid4
 import config
 import lab_catalog
 from lab_plan import LabCadence
-from labs import ACCELERATION_STATES, LAB_CONCEPT_IDS, LabJob, LabsReading
+from labs import MAX_LAB_SPEED_UP, ACCELERATION_STATES, LAB_CONCEPT_IDS, LabJob, LabsReading
 
 
 @dataclass(frozen=True)
@@ -140,14 +140,22 @@ def _jobs(reading: LabsReading) -> dict[int, LabJob]:
                 and (j.source_level is None or type(j.source_level) is int and j.source_level >= 0)))}
 
 
-def _agrees(before: LabJob, after: LabJob) -> bool:
+def _agrees(before: LabJob, after: LabJob, gap: float) -> bool:
+    """Whether two readings, this many seconds apart, are of the same running job."""
     if (before.status, before.concept_id, before.source_level, before.target_level,
-        before.speed_multiplier, before.acceleration, before.native_repeat) != (
+        before.acceleration, before.native_repeat) != (
             after.status, after.concept_id, after.source_level, after.target_level,
-            after.speed_multiplier, after.acceleration, after.native_repeat):
+            after.acceleration, after.native_repeat):
         return False
-    return (after.status == "idle" or
-            abs(before.completes_at - after.completes_at) <= 2.)
+    if after.status == "idle":
+        return True
+    if None not in (before.speed_multiplier, after.speed_multiplier):
+        if before.speed_multiplier != after.speed_multiplier:
+            return False
+    elif -2. <= before.remaining_s - after.remaining_s - gap <= (MAX_LAB_SPEED_UP - 1) * gap + 2.:
+        # Without its speed-up read, a card may count down faster than the clock.
+        return True
+    return abs(before.completes_at - after.completes_at) <= 2.
 
 
 class LabRuntime:
@@ -234,7 +242,7 @@ class LabRuntime:
             owned_strip = (reading.strip_read() and previous.strip_read()
                            and reading.slots_owned == previous.slots_owned)
             matched = {slot: job for slot, job in now.items()
-                       if slot in before and _agrees(before[slot], job)
+                       if slot in before and _agrees(before[slot], job, reading.observed_at - previous.observed_at)
                        and (job.status != "idle" or owned_strip)}
             if not matched:
                 return
