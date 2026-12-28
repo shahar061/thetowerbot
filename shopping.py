@@ -157,6 +157,19 @@ def _absolute(region: config.Region, top_left: tuple[int, int]) -> config.Rect:
     return config.Rect(top_left[0] + region.dx, top_left[1] + region.dy, region.w, region.h)
 
 
+def _dismiss_point(screen: Image) -> tuple[int, int]:
+    """Where a tap closes an info panel and touches nothing else: the page title.
+
+    The measured point is on the title only where the device keeps a status
+    bar. Drawn edge to edge, it lands on the "Preset 1" button instead.
+    """
+    titles = [b.rect for b in ocr.read(screen) if b.confidence >= .9 and _letters(b.text) == "WORKSHOP"
+              and b.rect.y < screen.shape[0] * .12]
+    if len(titles) == 1 and not titles[0].y <= config.PANEL_DISMISS_POINT[1] <= titles[0].y + titles[0].h:
+        return titles[0].x + titles[0].w // 2, titles[0].y + titles[0].h // 2
+    return anchored_point(screen, config.PANEL_DISMISS_POINT, 'top')
+
+
 def _heading_names(screen: Image, category: str) -> bool:
     """Does this page's heading say it is `category`'s tab?
 
@@ -868,7 +881,10 @@ class ShoppingSession:
 
         # An expanded quantity picker hides the category heading. Normalize
         # before waiting for that heading, including on a resumed visit.
-        if self._pending is None and not self._ensure_workshop_single(screen, device, shopping):
+        # Ultimate Upgrades, which the game may open on, has no such control:
+        # the category's own tab comes first there.
+        if self._pending is None and not _heading_names(screen, "ULTIMATE") \
+                and not self._ensure_workshop_single(screen, device, shopping):
             return False
         category = self._categories[0]
         rows = [r for r in shopping.rows_for(category) if r.name not in self._exhausted]
@@ -1036,7 +1052,7 @@ class ShoppingSession:
             if self._blind_streak >= 2:
                 self._abort(device, shopping, screen, "nothing readable on the page")
                 return
-            self._try_tap(*anchored_point(screen, config.PANEL_DISMISS_POINT, 'top'),
+            self._try_tap(*_dismiss_point(screen),
                           device, shopping, screen)
             self._bus.publish(events.PurchaseSkipped(item=rule.name, reason="unreadable", detail="screen"))
             return
@@ -1284,7 +1300,7 @@ class ShoppingSession:
         # changes. That overlay hides the receipt, so clear it once from the
         # Workshop title before counting confirmation frames.
         if not pending.info_dismissed and not observation.rows and self._info_panel_visible(screen):
-            if self._try_tap(*anchored_point(screen, config.PANEL_DISMISS_POINT, 'top'),
+            if self._try_tap(*_dismiss_point(screen),
                              device, shopping, screen):
                 pending.info_dismissed = True
             return

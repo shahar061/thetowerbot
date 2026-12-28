@@ -16,6 +16,7 @@ import cv2
 import dataclasses
 import hashlib
 import json
+import numpy as np
 import pytest
 
 import config
@@ -237,6 +238,79 @@ def test_visit_handles_open_picker_before_waiting_for_category_heading(
     session.advance(image, device, policy)
     assert device.taps == [(829, 281)]
     assert session._pending is None
+
+
+def test_a_visit_that_opens_on_ultimate_upgrades_goes_to_its_own_tab(
+        session: shopping_mod.ShoppingSession) -> None:
+    """That page has no buy quantity to read; a live visit gave up over it."""
+    policy = a_policy(armed=True, workshop=(ShoppingRule('Health', 'DEFENSE'),))
+    device = FakeDevice()
+    session.begin(policy, run_count=1)
+    session._step = shopping_mod.Step.OPEN_TAB
+    for _ in range(2):  # The page may still be there on the next look.
+        session._open_tab(SimpleNamespace(page='WORKSHOP'), frame('menu_workshop_ultimate'), device, policy)
+    assert device.taps == [(405, 2146)] * 2
+    assert session.active and not session._bus.of_type('PurchaseSkipped')
+
+
+def with_preset_and_enhance_rows(image: shopping_mod.Image, extra: int = 110,
+                                 labels: tuple[str, ...] = ("Preset 1", "Enhance")) -> shopping_mod.Image:
+    """An edge-to-edge Workshop page as the game draws it since November.
+
+    Two rows sit between the title and the heading and push the grid down.
+    No category tab has been captured in that layout yet, so the recorded
+    page is moved by the distance measured on the live game.
+    """
+    cut = 200
+    band = np.full((extra, image.shape[1], 3), image[cut, 5], np.uint8)
+    for index, label in enumerate(labels):
+        cv2.putText(band, label, (60 + 520 * index, 80), cv2.FONT_HERSHEY_SIMPLEX, 1.4, (255, 255, 255), 3)
+    grid_end = 2060
+    return np.vstack([image[:cut], band, image[cut:grid_end - extra], image[grid_end:]])
+
+
+@pytest.mark.parametrize("extra", [110, 165])
+def test_rows_are_read_below_the_preset_and_enhance_rows(extra: int) -> None:
+    before = shopping_mod.observe_frame(frame("menu_workshop_utility_no_status_bar"), "workshop")
+    moved = with_preset_and_enhance_rows(frame("menu_workshop_utility_no_status_bar"), extra)
+    after = shopping_mod.observe_frame(moved, "workshop")
+    assert after.category == "UTILITY" and before.rows
+    read = {row.upgrade_id: (row.price, row.tap) for row in after.rows}
+    kept = [row for row in before.rows if row.rect.y + row.rect.h < 2060 - extra]
+    assert kept
+    for row in kept:
+        price, tap = read[row.upgrade_id]
+        assert price == row.price
+        if row.tap is not None:
+            assert abs(tap[0] - row.tap[0]) <= 4 and abs(tap[1] - row.tap[1] - extra) <= 4
+
+
+def test_the_recorded_page_with_an_enhance_row_is_read() -> None:
+    page = shopping_mod.observe_frame(frame("menu_workshop_attack_late"), "workshop")
+    assert page.category == "ATTACK"
+    assert any(row.status == "available" and row.tap is not None for row in page.rows)
+
+
+def test_a_lower_grid_without_those_rows_stays_unread() -> None:
+    moved = with_preset_and_enhance_rows(frame("menu_workshop_utility_no_status_bar"), labels=())
+    assert shopping_mod.observe_frame(moved, "workshop").rows == ()
+
+
+def test_the_dismiss_tap_lands_on_the_title_and_not_on_preset_1() -> None:
+    moved = with_preset_and_enhance_rows(frame("menu_workshop_utility_no_status_bar"))
+    x, y = shopping_mod._dismiss_point(moved)
+    assert 30 <= x <= 330 and 111 <= y <= 154
+
+
+def test_an_enhancement_row_is_never_the_upgrade_it_enhances(monkeypatch: pytest.MonkeyPatch) -> None:
+    image = frame("menu_workshop_defense")
+    boxes = ocr.read(image)
+    assert any(b.text == "Health" for b in boxes)
+    plus = tuple(dataclasses.replace(b, text="Health +") if b.text == "Health" and b.rect.x < 100 else b
+                 for b in boxes)
+    monkeypatch.setattr(ocr, "read", lambda *args, **kwargs: plus)
+    rows = {row.raw_name: row for row in shopping_mod.observe_frame(image, "workshop").rows}
+    assert rows["Health +"].tap is None and rows["Health +"].upgrade_id == "discovered:health+"
 
 
 def frame(name: str):
@@ -1991,7 +2065,7 @@ def test_real_unlock_popup_is_dismissed_then_shopping_continues(
     fake_header["coins"] = 142
     session.advance(popup, device, policy)
     assert len(device.taps) == taps_before_popup + 1
-    assert device.taps[-1] == config.PANEL_DISMISS_POINT
+    assert device.taps[-1] == (179, 132)  # The title of this edge-to-edge page.
     assert session._pending is pending and pending.info_dismissed
     assert pending.frames == 0
     assert session._bus.of_type("Purchased") == []

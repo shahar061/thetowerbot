@@ -257,6 +257,13 @@ MAX_TOP_INSET = 200
 # The measured gap from the Workshop page title down to its category heading -
 # the part of the recorded geometry that survives the translation above.
 _WORKSHOP_TITLE_TO_HEADING = (131, 171)
+# Later in an account's life the page gains a "Preset 1 | Preset 2" row and an
+# "Upgrade | Enhance" row between the two, which push the heading and the whole
+# grid down: the gap is 207px with the second row (menu_workshop_attack_late),
+# about 262 with the first and 317 with both (measured live, 1080x2400). A
+# wider gap is believed only while one of those rows is there to explain it.
+_WORKSHOP_TITLE_TO_HEADING_WITH_ROWS = (171, 340)
+_WORKSHOP_EXTRA_ROWS = ('preset', 'enhance')
 _UPGRADE_HEADINGS = ('attackupgrades', 'defenseupgrades', 'utilityupgrades')
 
 
@@ -610,6 +617,19 @@ class ScreenDiscovery:
     reason: str
 
 
+def _workshop_gap_explained(title: ocr.TextBox, heading: ocr.TextBox,
+                            boxes: tuple[ocr.TextBox, ...]) -> bool:
+    """Whether the heading sits a recorded distance below the page title."""
+    gap = heading.rect.y - title.rect.y
+    low, high = _WORKSHOP_TITLE_TO_HEADING
+    if low <= gap <= high:
+        return True
+    low, high = _WORKSHOP_TITLE_TO_HEADING_WITH_ROWS
+    return low < gap <= high and any(
+        tiles.normalise(b.text).startswith(_WORKSHOP_EXTRA_ROWS) and b.confidence >= .9
+        and title.rect.y < b.rect.y < heading.rect.y for b in boxes)
+
+
 def discover(
     screen: Image, boxes: tuple[ocr.TextBox, ...], context: str, *, locale: str = 'en'
 ) -> ScreenDiscovery:
@@ -664,9 +684,7 @@ def discover(
         titles = [b for b in boxes if tiles.normalise(b.text) == 'workshop']
         valid = (len(titles) == 1 and titles[0].confidence >= .9
                  and 230 - MAX_TOP_INSET <= titles[0].rect.y <= 270
-                 and _WORKSHOP_TITLE_TO_HEADING[0]
-                 <= heading.rect.y - titles[0].rect.y
-                 <= _WORKSHOP_TITLE_TO_HEADING[1])
+                 and _workshop_gap_explained(titles[0], heading, boxes))
     else:
         valid = ('workshop' not in labels
                  and anchored_y(_BATTLE_HEADING_Y[0], screen.shape[0], 'bottom')
