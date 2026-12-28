@@ -71,6 +71,7 @@ PATCHABLE_FIELDS = (
     "target_speed",
     "auto_fastest",
     "auto_pick_perks",
+    "enter_tournaments",
     "build",
 )
 
@@ -154,6 +155,7 @@ _STRATEGY_TYPES: dict[str, tuple[type, ...]] = {
     "target_speed": (int, float),
     "auto_fastest": (bool,),
     "auto_pick_perks": (bool,),
+    "enter_tournaments": (bool,),
     "build": (str,),
 }
 
@@ -671,9 +673,11 @@ def _parse_shopping_rows(raw: Any) -> tuple[ShoppingRule, ...]:
 # Added here rather than alongside _STRATEGY_TYPES's other entries: Shopping
 # is defined after that dict, so a literal entry there would reference a name
 # that does not exist yet.
+from card_presets import CardPresets
 from tournament_policy import TournamentConfig
 
 _STRATEGY_TYPES["tournament"] = (TournamentConfig,)
+_STRATEGY_TYPES["card_presets"] = (CardPresets,)
 _STRATEGY_TYPES["shopping"] = (Shopping,)
 _STRATEGY_TYPES["autopilot"] = (AutopilotPolicy,)
 _STRATEGY_TYPES["claims"] = (Claims,)
@@ -726,6 +730,8 @@ class Strategy:
     # Explicit opt-in; a non-null manual target always takes precedence.
     auto_fastest: bool = False
     auto_pick_perks: bool = False
+    # Whether the bot joins the Wednesday and Saturday tournaments by itself.
+    enter_tournaments: bool = True
     # Between-runs spending. Defaults to a policy that buys nothing, so a
     # strategy file written before this existed loads and behaves the same.
     shopping: Shopping = Shopping()
@@ -742,6 +748,8 @@ class Strategy:
     # Optional, versioned plan; shopping.cards remains the purchase control.
     cards: CardProgram | None = None
     tournament: TournamentConfig = TournamentConfig()
+    # The game's own card preset per kind of run. Empty leaves the cards alone.
+    card_presets: CardPresets = CardPresets()
 
     # Which committed recipe in knowledge/builds.v1.json ranks the next
     # purchase, or None to name no build at all. None rather than a default
@@ -880,6 +888,8 @@ class Strategy:
             "target_speed": self.target_speed,
             "auto_fastest": self.auto_fastest,
             "auto_pick_perks": self.auto_pick_perks,
+            "enter_tournaments": self.enter_tournaments,
+            "card_presets": self.card_presets.to_dict(),
             "build": self.build,
             "shopping": self.shopping.to_dict(),
             "autopilot": self.autopilot.to_dict(),
@@ -927,6 +937,10 @@ class Strategy:
             tournament = TournamentConfig.from_dict(raw.get("tournament", {}))
         except PolicyError as exc:
             raise ControlError("tournament." + exc.field, str(exc)) from None
+        try:
+            presets = CardPresets.from_dict(raw.get("card_presets", {}))
+        except ValueError as exc:
+            raise ControlError("card_presets", str(exc)) from None
         claims = Claims.from_dict(raw["claims"]) if "claims" in raw else Claims()
         gems = GemCollector.from_dict(raw["gems"]) if "gems" in raw else GemCollector()
         tier_promotion = (
@@ -938,7 +952,8 @@ class Strategy:
         values = {
             k: raw[k]
             for k in raw
-            if k not in ("actions", "shopping", "autopilot", "claims", "gems", "tier_promotion", "cards", "tournament")
+            if k not in ("actions", "shopping", "autopilot", "claims", "gems", "tier_promotion", "cards", "tournament",
+                         "card_presets")
         }
         cards = None
         if raw.get("cards") is not None:
@@ -956,6 +971,7 @@ class Strategy:
                 tier_promotion=tier_promotion,
                 cards=cards,
                 tournament=tournament,
+                card_presets=presets,
                 **values,
             )
         except ControlError:
@@ -1007,6 +1023,11 @@ class Strategy:
                 updates["tournament"] = TournamentConfig.from_dict({**self.tournament.to_dict(), **patch["tournament"]})
             except PolicyError as exc:
                 raise ControlError("tournament." + exc.field, str(exc)) from None
+        if "card_presets" in patch:
+            try:
+                updates["card_presets"] = CardPresets.from_dict(patch["card_presets"])
+            except ValueError as exc:
+                raise ControlError("card_presets", str(exc)) from None
         if "cards" in patch:
             if patch["cards"] is None:
                 updates["cards"] = None
