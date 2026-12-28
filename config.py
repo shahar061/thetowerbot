@@ -240,6 +240,20 @@ FLOATING_GEM_MIN_AREA: int = 250
 # the claim tapped the boss and ended unconfirmed.
 FLOATING_GEM_MAX_VALUE: int = 150
 
+# The gem's outline: a hollow, roughly square frame, 78x78 px in the one real
+# capture (in_run_defense_1920.png). Late battles are full of pink swirls in
+# the same hue and brightness, often larger than the gem; on ten such frames
+# none of them had this outline.
+FLOATING_GEM_SIDE: tuple[int, int] = (45, 130)
+FLOATING_GEM_MAX_ASPECT: float = 1.35
+FLOATING_GEM_MIN_HULL: float = 0.45
+FLOATING_GEM_MAX_CENTRE: float = 0.3
+
+# The most the counter may rise across a claim: the gem pays 2, and an ad's 6
+# may land beside it. A larger jump is a misread digit; 93 of 385 claims in a
+# month were booked that way, one as 424,268 gems.
+FLOATING_GEM_MAX_RISE: int = 20
+
 # How many scans a tap gets to show up in the gem counter before the claim
 # is written off as unconfirmed. Three, at a ~2s interval, is about six
 # seconds - generous for a counter that updates on the next frame, and the

@@ -265,3 +265,67 @@ def test_tries_again_once_the_cooldown_after_a_failure_expires():
     observe(claimer, device, now=1000.0)
 
     assert len(device.taps) == taps_before + 1
+
+
+def test_a_misread_counter_is_not_booked_as_gems():
+    device = FakeDevice()
+    claimer, bus = claim([4285, 428553, 428553, 428553], [SIGHTING, None, None, None])
+    for scan in range(4):
+        observe(claimer, device, now=float(scan))
+    assert bus.of(events.FloatingGemClaimed) == []
+    assert len(bus.of(events.ClaimUncertain)) == 1
+
+
+# -- the strategy's limits --------------------------------------------------
+
+
+def limited(claimer, device, now, **rules):
+    return claimer.observe(screen=object(), anchor=(32, 171), device=device, policy=Policy(),
+                           now=now, rules=gem_claim.GemCollector(**rules))
+
+
+def test_rests_after_a_gem_that_was_proven_taken():
+    device = FakeDevice()
+    claimer, bus = claim([60, 62, 62], [SIGHTING] * 4)
+    limited(claimer, device, 0, floating_rest_minutes=15)
+    limited(claimer, device, 2, floating_rest_minutes=15)
+    assert len(bus.of(events.FloatingGemClaimed)) == 1
+
+    assert not limited(claimer, device, 800, floating_rest_minutes=15)
+    assert limited(claimer, device, 903, floating_rest_minutes=15)
+
+
+def misses(claimer, device, count, start=0.0, **rules):
+    """`count` whole tries that never confirm. Returns the time after them."""
+    now = start
+    for _ in range(count):
+        assert limited(claimer, device, now, **rules)
+        while claimer.active:
+            now += 2
+            limited(claimer, device, now, **rules)
+        now += 31
+    return now
+
+
+def test_stops_guessing_after_misses_in_a_row_but_still_takes_a_clear_gem():
+    device = FakeDevice()
+    clear = SIGHTING._replace(clear=True)
+    seen = [SIGHTING]
+    claimer = gem_claim.FloatingGemClaim(bus=RecordingBus(), reader=FakeReader([60] * 99),
+                                         detect=lambda s, a: seen[0], sleep=lambda s: None)
+    rules = {"floating_miss_limit": 2, "floating_miss_rest_minutes": 60}
+    now = misses(claimer, device, 2, **rules)
+
+    assert not limited(claimer, device, now, **rules)
+    assert not limited(claimer, device, now + 3000, **rules)
+    seen[0] = clear
+    now = misses(claimer, device, 1, start=now + 3001, **rules)
+    seen[0] = SIGHTING
+    assert limited(claimer, device, now + 3700, **rules)
+
+
+def test_without_a_limit_it_keeps_trying():
+    device = FakeDevice()
+    claimer = gem_claim.FloatingGemClaim(bus=RecordingBus(), reader=FakeReader([60] * 99),
+                                         detect=lambda s, a: SIGHTING, sleep=lambda s: None)
+    misses(claimer, device, 8)

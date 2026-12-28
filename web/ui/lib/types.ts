@@ -388,6 +388,11 @@ export interface Strategy {
   /** Optional for the same reason `autopilot` is: a profile served by a
    * backend older than the claim scheduler carries no such key. */
   claims?: Claims;
+  /** Present only when it differs from "take every free gem". */
+  gems?: {
+    ads: boolean; ads_farming_only: boolean; floating: boolean;
+    floating_rest_minutes: number; floating_miss_limit: number; floating_miss_rest_minutes: number;
+  };
   /** Best wave per tier (keyed "1", "2", ...) that moves the bot up a tier.
    * Optional: an older backend sends no key, which means never advance. */
   tier_promotion?: Record<string, number>;

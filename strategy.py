@@ -318,6 +318,12 @@ _CLAIMS_TYPES: dict[str, tuple[type, ...]] = {
 
 MIN_CLAIM_HOURS, MAX_CLAIM_HOURS = 0.1, 168.0
 
+_GEMS_TYPES: dict[str, tuple[type, ...]] = {
+    "ads": (bool,), "ads_farming_only": (bool,), "floating": (bool,),
+    "floating_rest_minutes": (int,), "floating_miss_limit": (int,),
+    "floating_miss_rest_minutes": (int,),
+}
+
 
 @dataclass(frozen=True)
 class ShoppingRule:
@@ -555,6 +561,47 @@ class Claims:
 
 
 @dataclass(frozen=True)
+class GemCollector:
+    """Which free gems to take during a battle, and how hard to try.
+
+    The defaults are what the bot did before this existed: watch every gem
+    ad, tap everything that could be a floating gem.
+
+    `floating_rest_minutes` counts from a gem that was PROVEN taken; the game
+    sends at most one per 15 minutes, so looking sooner only finds decoys.
+    `floating_miss_limit` misses in a row (0: no limit) stop the tapping of
+    doubtful sightings for `floating_miss_rest_minutes`. A sighting with the
+    gem's own outline is still tapped, or the rest would cost real gems.
+    """
+
+    ads: bool = True
+    ads_farming_only: bool = False
+    floating: bool = True
+    floating_rest_minutes: int = 0
+    floating_miss_limit: int = 0
+    floating_miss_rest_minutes: int = 60
+
+    def __post_init__(self) -> None:
+        _check_types(_own_values(self), _GEMS_TYPES)
+        _in_range("floating_rest_minutes", self.floating_rest_minutes, 0, 60)
+        _in_range("floating_miss_limit", self.floating_miss_limit, 0, 50)
+        _in_range("floating_miss_rest_minutes", self.floating_miss_rest_minutes, 5, 240)
+
+    def to_dict(self) -> dict[str, Any]:
+        return dataclasses.asdict(self)
+
+    @classmethod
+    def from_dict(cls, raw: Any) -> GemCollector:
+        if not isinstance(raw, Mapping):
+            raise ControlError("gems", f"gems must be a mapping, not {type(raw).__name__!r}")
+        known = {f.name for f in dataclasses.fields(cls)}
+        for key in raw:
+            if key not in known:
+                raise ControlError(str(key), f"unknown gems field {key!r}")
+        return cls(**raw)
+
+
+@dataclass(frozen=True)
 class TierPromotion:
     """When to leave a tier: the best wave it must reach first, per tier.
 
@@ -630,6 +677,7 @@ _STRATEGY_TYPES["tournament"] = (TournamentConfig,)
 _STRATEGY_TYPES["shopping"] = (Shopping,)
 _STRATEGY_TYPES["autopilot"] = (AutopilotPolicy,)
 _STRATEGY_TYPES["claims"] = (Claims,)
+_STRATEGY_TYPES["gems"] = (GemCollector,)
 _STRATEGY_TYPES["tier_promotion"] = (TierPromotion,)
 _STRATEGY_TYPES["cards"] = (CardProgram,)
 
@@ -687,6 +735,7 @@ class Strategy:
     # Free-reward claim cadence. Off by default, so a profile written before
     # this existed loads and behaves identically.
     claims: Claims = Claims()
+    gems: GemCollector = GemCollector()
     # Per-tier best wave that moves the bot up a tier. Empty by default, so
     # a profile that has not set one stays on the tier it plays.
     tier_promotion: TierPromotion = TierPromotion()
@@ -838,6 +887,10 @@ class Strategy:
             "claims": self.claims.to_dict(),
             "tier_promotion": self.tier_promotion.to_dict(),
         }
+        # Written only when set: an older bot refuses a field it does not know,
+        # and a profile nobody changed must stay loadable there.
+        if self.gems != GemCollector():
+            result["gems"] = self.gems.to_dict()
         if self.cards is not None:
             result["cards"] = self.cards.model_dump(mode="json")
         return result
@@ -875,6 +928,7 @@ class Strategy:
         except PolicyError as exc:
             raise ControlError("tournament." + exc.field, str(exc)) from None
         claims = Claims.from_dict(raw["claims"]) if "claims" in raw else Claims()
+        gems = GemCollector.from_dict(raw["gems"]) if "gems" in raw else GemCollector()
         tier_promotion = (
             TierPromotion.from_dict(raw["tier_promotion"])
             if "tier_promotion" in raw
@@ -884,7 +938,7 @@ class Strategy:
         values = {
             k: raw[k]
             for k in raw
-            if k not in ("actions", "shopping", "autopilot", "claims", "tier_promotion", "cards", "tournament")
+            if k not in ("actions", "shopping", "autopilot", "claims", "gems", "tier_promotion", "cards", "tournament")
         }
         cards = None
         if raw.get("cards") is not None:
@@ -898,6 +952,7 @@ class Strategy:
                 shopping=shopping,
                 autopilot=autopilot,
                 claims=claims,
+                gems=gems,
                 tier_promotion=tier_promotion,
                 cards=cards,
                 tournament=tournament,
@@ -918,7 +973,7 @@ class Strategy:
         The validate-and-merge half of Controls.apply(): unlike from_dict(),
         which parses a whole document and rejects anything it does not
         recognise, this ignores keys outside PATCHABLE_FIELDS, "actions",
-        "shopping" and "autopilot" rather than erroring on them -
+        "shopping", "claims", "gems" and "autopilot" rather than erroring on them -
         Controls.apply() feeds it
         session state (like `paused`) that this type deliberately does not
         own, and that is not a typo to reject, just a field for someone else.
@@ -942,6 +997,11 @@ class Strategy:
                 updates["autopilot"] = AutopilotPolicy.from_dict(patch["autopilot"])
             except PolicyError as exc:
                 raise ControlError(exc.field, str(exc)) from None
+        for key, section in (("claims", Claims), ("gems", GemCollector)):
+            if key in patch:
+                if not isinstance(patch[key], Mapping):
+                    raise ControlError(key, f"{key} must be a mapping")
+                updates[key] = section.from_dict({**getattr(self, key).to_dict(), **patch[key]})
         if "tournament" in patch:
             try:
                 updates["tournament"] = TournamentConfig.from_dict({**self.tournament.to_dict(), **patch["tournament"]})

@@ -32,6 +32,7 @@ import events
 import floating_gem
 import jitter
 from device import Image, tap
+from strategy import GemCollector
 
 logger = logging.getLogger("tower_bot.gem_claim")
 
@@ -67,6 +68,9 @@ class FloatingGemClaim:
         self._scans = 0
         self._run_id: int | None = None
         self._quiet_until = 0.0
+        self._claimed_at: float | None = None
+        self._misses = 0
+        self._gave_up_at: float | None = None
 
     @property
     def active(self) -> bool:
@@ -82,6 +86,7 @@ class FloatingGemClaim:
         policy: Tuning,
         now: float = 0.0,
         run_id: int | None = None,
+        rules: GemCollector = GemCollector(),
     ) -> bool:
         """One scan's worth of looking, tapping and confirming.
 
@@ -93,7 +98,7 @@ class FloatingGemClaim:
         if self.active:
             return self._confirm(screen, anchor, device, policy, sighting, now)
 
-        if sighting is None or now < self._quiet_until:
+        if sighting is None or now < self._quiet_until or self._resting(sighting, now, rules):
             return False
 
         # Read BEFORE tapping: the after-reading is the change this is
@@ -105,6 +110,19 @@ class FloatingGemClaim:
         self._scans = 0
         self._tap(device, policy, sighting)
         return True
+
+    def _resting(self, sighting: floating_gem.Sighting, now: float, rules: GemCollector) -> bool:
+        """Is this sighting left alone under the strategy's limits?"""
+        if self._claimed_at is not None and now < self._claimed_at + rules.floating_rest_minutes * 60:
+            return True
+        if not rules.floating_miss_limit or sighting.clear:
+            return False
+        if self._misses >= rules.floating_miss_limit:
+            self._misses, self._gave_up_at = 0, now
+            logger.info("floating gem: %d misses in a row, only clear sightings for %d minutes",
+                        rules.floating_miss_limit, rules.floating_miss_rest_minutes)
+        return (self._gave_up_at is not None
+                and now < self._gave_up_at + rules.floating_miss_rest_minutes * 60)
 
     # -- the two halves -----------------------------------------------------
 
@@ -120,7 +138,7 @@ class FloatingGemClaim:
         self._scans += 1
         after = self._read(screen, anchor)
 
-        if self._before is not None and after is not None and after > self._before:
+        if self._before is not None and after is not None and 0 < after - self._before <= config.FLOATING_GEM_MAX_RISE:
             self._bus.publish(
                 events.FloatingGemClaimed(
                     point=self._point or (0, 0),
@@ -131,6 +149,7 @@ class FloatingGemClaim:
                 )
             )
             self._reset()
+            self._claimed_at, self._misses, self._gave_up_at = now, 0, None
             return False
 
         # Still there and the counter has not moved: the tap landed where
@@ -157,6 +176,7 @@ class FloatingGemClaim:
             )
         )
         self._reset()
+        self._misses += 1
         self._quiet_until = now + config.FLOATING_GEM_COOLDOWN_SECONDS
 
     def _reset(self) -> None:

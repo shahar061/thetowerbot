@@ -149,7 +149,7 @@ def test_status_reports_runtime_contract_and_honest_observing_state(monkeypatch,
         "api_version": 1,
         "backend": {"revision": "rev", "source_hash": "backend-hash", "started_at": 10.0},
         "frontend": {"source_hash": "ui-hash", "expected_backend_hash": "backend-hash", "built_at": 5.0},
-        "capabilities": ["control", "lifecycle", "autopilot", "advisor"],
+        "capabilities": ["control", "lifecycle", "autopilot", "advisor", "gem_collector"],
         "profile": controls.snapshot().strategy.name,
         "device": {"serial": "emulator-5554", "game_version": None},
         "readiness": {

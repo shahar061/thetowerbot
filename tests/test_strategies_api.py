@@ -351,6 +351,17 @@ def test_push_cadence_patch_persists_and_rejects_invalid_input(wired) -> None:
     assert store.load("default").push_every_farm_runs == 4
 
 
+def test_studio_saves_the_gem_collector_and_claims(wired) -> None:
+    client, *_ = wired
+    url = "/api/strategy-studio/settings"
+    response = client.post(url, json={"gems": {"ads": False}, "claims": {"enabled": True}})
+    assert response.status_code == 200, response.text
+    saved = client.get(url).json()
+    assert saved["gems"]["ads"] is False and saved["gems"]["floating"] is True
+    assert saved["claims"]["enabled"] is True
+    assert client.post(url, json={"gems": {"floating_rest_minutes": 999}}).status_code == 422
+
+
 def test_studio_push_cadence_settings_save_and_reload(wired) -> None:
     client, store, controls, _ = wired
     response = client.post("/api/strategy-studio/settings", json={"push_every_farm_runs": 15})

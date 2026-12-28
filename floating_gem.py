@@ -43,6 +43,21 @@ class Sighting(NamedTuple):
     point: tuple[int, int]
     box: tuple[int, int, int, int]
     area: int
+    # It has the gem's outline, not only its colour. False is a guess.
+    clear: bool = False
+
+
+def _has_outline(blob: np.ndarray) -> bool:
+    """Is this blob a hollow, roughly square frame of the gem's size?"""
+    height, width = blob.shape
+    low, high = config.FLOATING_GEM_SIDE
+    if not (low <= min(width, height) and max(width, height) <= high
+            and max(width, height) <= min(width, height) * config.FLOATING_GEM_MAX_ASPECT):
+        return False
+    hull = cv2.contourArea(cv2.convexHull(cv2.findNonZero(blob.astype(np.uint8))))
+    middle = blob[height // 2 - 6:height // 2 + 7, width // 2 - 6:width // 2 + 7]
+    return (hull >= config.FLOATING_GEM_MIN_HULL * width * height
+            and float(middle.mean()) <= config.FLOATING_GEM_MAX_CENTRE)
 
 
 def find(screen: Image, anchor: tuple[int, int]) -> Sighting | None:
@@ -68,15 +83,22 @@ def find(screen: Image, anchor: tuple[int, int]) -> Sighting | None:
     # shares the hue but outshines the gem - see FLOATING_GEM_MAX_VALUE.
     # Largest rather than first: label order is raster order, so "first"
     # would prefer whichever particle happens to sit highest on the screen.
+    #
+    # A blob with the gem's outline beats any larger blob without it: battle
+    # effects share the hue and grow far larger than the gem.
     best = -1
     best_area = 0
+    best_clear = False
     for index in range(1, count):
         area = int(stats[index, cv2.CC_STAT_AREA])
-        if area < config.FLOATING_GEM_MIN_AREA or area <= best_area:
+        if area < config.FLOATING_GEM_MIN_AREA or (best_clear and area <= best_area):
             continue
         if np.median(hsv[..., 2][labels == index]) > config.FLOATING_GEM_MAX_VALUE:
             continue
-        best, best_area = index, area
+        left, top, width, height = (int(v) for v in stats[index, :4])
+        clear = _has_outline(labels[top:top + height, left:left + width] == index)
+        if (clear, area) > (best_clear, best_area):
+            best, best_area, best_clear = index, area, clear
     if best < 0:
         return None
 
@@ -93,6 +115,7 @@ def find(screen: Image, anchor: tuple[int, int]) -> Sighting | None:
         point=(origin_x + int(round(centre_x)), origin_y + int(round(centre_y))),
         box=box,
         area=best_area,
+        clear=best_clear,
     )
     logger.debug("floating gem at %s, area %d", sighting.point, sighting.area)
     return sighting
