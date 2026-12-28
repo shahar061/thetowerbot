@@ -197,7 +197,9 @@ def test_stale_jit_override_does_not_break_new_account_assignment() -> None:
 @pytest.mark.parametrize("mode,capabilities,allowed", [
     ("save_pct", [], False), ("save_pct", ["account_savings"], True),
     ("reserve_pct", ["account_savings"], False),
-    ("reserve_pct", ["account_savings", "general_lab_reserve"], True)])
+    ("reserve_pct", ["account_savings", "general_lab_reserve"], True),
+    ("total_pct", ["account_savings", "general_lab_reserve"], False),
+    ("total_pct", ["account_savings", "lab_total_share"], True)])
 def test_saving_checks_other_listening_workers_before_new_schema_publication(tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch, mode: str, capabilities: list[str], allowed: bool) -> None:
     worker(tmp_path, "Air_1", "ACCOUNT1", 8001)

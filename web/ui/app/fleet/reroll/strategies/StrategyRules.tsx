@@ -38,12 +38,13 @@ export function StrategyRules({ rules, locked, rows, labList, onChange, rerollMo
             onChange={event => set({ ...rules, coins: { ...coins, lab_share: { ...coins.lab_share, mode: event.target.value as LabShareMode } } })}>
             <option value="when_affordable">Start labs when affordable (today)</option>
             <option value="reserve_pct">General lab reserve</option>
+            <option value="total_pct">Keep a share of all coins</option>
             <option value="save_pct">Save a share for the next lab</option>
             <option value="labs_first">Labs first: pause Workshop while a lab waits</option>
             <option value="just_in_time" disabled={!labList}>{labList ? "Just in time (save only what the next lab needs)"
               : "Just in time (needs a ranked lab list)"}</option></select></label>
-        {(coins.lab_share.mode === "save_pct" || coins.lab_share.mode === "reserve_pct") && <label className={field}>
-          {coins.lab_share.mode === "reserve_pct" ? "Income saved from each completed run (%)" : "Share of spare coins saved each visit (%)"}
+        {["save_pct", "reserve_pct", "total_pct"].includes(coins.lab_share.mode) && <label className={field}>
+          {coins.lab_share.mode === "reserve_pct" ? "Income saved from each completed run (%)" : coins.lab_share.mode === "total_pct" ? "Share of all coins Workshop leaves (%)" : "Share of spare coins saved each visit (%)"}
           <input aria-label="Lab share percent" type="number" min={5} max={90} value={coins.lab_share.pct} className={input}
             onChange={event => set({ ...rules, coins: { ...coins, lab_share: { ...coins.lab_share, pct: Number(event.target.value) } } })} /></label>}
         {coins.lab_share.mode === "reserve_pct" && <p className="text-xs text-muted-foreground">
@@ -119,7 +120,7 @@ export function StrategyRules({ rules, locked, rows, labList, onChange, rerollMo
         {rows.map(item => <option key={item.worker} value={item.worker}>{item.worker}</option>)}</select></label>
         : <p className="text-muted-foreground">No emulator evidence to preview.</p>}
       {split && <>
-        <p>{coins.lab_share.mode === "reserve_pct" ? `General lab reserve ${split.jar} coins`
+        <p>{coins.lab_share.mode === "reserve_pct" || coins.lab_share.mode === "total_pct" ? `General lab reserve ${split.jar} coins`
           : `Lab jar ${split.jar} / ${split.price ?? "?"} coins`}</p>
         {split.progress !== null && <div className="h-1.5 overflow-hidden rounded-full bg-muted"><div className="h-full bg-primary" style={{ width: `${Math.round(split.progress * 100)}%` }} /></div>}
         <p>{split.paused ? "Workshop paused until Game Speed starts" : `Workshop may spend ${split.workshop} coins`}</p>

@@ -120,13 +120,14 @@ function CoinSplit({ split }: { split: FleetStateCoinSplit | null }): React.JSX.
   if (split === null || (split.wallet === null && split.jar <= 0)) return null;
   const { wallet, jar, jar_target: target } = split;
   const jarPct = wallet !== null && wallet > 0 ? Math.min(100, (jar / wallet) * 100) : null;
-  const reserve = split.share_mode === "reserve_pct";
+  const total = split.share_mode === "total_pct";
+  const reserve = split.share_mode === "reserve_pct" || total;
   const saving = split.share_mode === "save_pct" || reserve;
   const limit = split.workshop_limit_pct === null ? "" : ` × ${split.workshop_limit_pct}%`;
   return (
     <div className="fs-cs" data-testid="coin-split"
       title={`Workshop may spend (wallet − lab savings)${limit}${split.share_pct !== null && saving
-        ? reserve ? `; the reserve keeps ${split.share_pct}% of each completed run` : `; the jar keeps ${split.share_pct}% of new income` : ""}`}>
+        ? total ? `; labs keep ${split.share_pct}% of all coins` : reserve ? `; the reserve keeps ${split.share_pct}% of each completed run` : `; the jar keeps ${split.share_pct}% of new income` : ""}`}>
       {jarPct !== null && (
         <div className="fs-cs-bar" role="meter" aria-label="Lab jar share of wallet"
           aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(jarPct)}>

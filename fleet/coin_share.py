@@ -44,6 +44,17 @@ def kept_coins(route: Any) -> int:
     return rules.coins.workshop_keep_coins if rules is not None else 0
 
 
+def share_of_total(route: Any, jar: int, wallet: int | None) -> int:
+    """total_pct: the jar, or pct% of all coins in the wallet, whichever is more.
+
+    Every other mode keeps the jar as it is.
+    """
+    rules = getattr(route, "rules", None)
+    if rules is None or rules.coins.lab_share.mode != "total_pct" or type(wallet) is not int:
+        return jar
+    return max(jar, max(0, wallet) * rules.coins.lab_share.pct // 100)
+
+
 def workshop_hold(route: Any, jar: int) -> int:
     """What Workshop leaves alone: the jar or the kept amount, whichever is more.
 
@@ -164,7 +175,7 @@ class LabCoinJar:
 
     def _write(self, amount: int, visit_key: str | None, now: float,
                target: Mapping[str, Any] | None = None, wallet: int | None = None,
-               last_credited_run_id: int | None = None) -> None:
+               last_credited_run_id: int | None = None, total_pct: int | None = None) -> None:
         if self.read_only:
             return
         if last_credited_run_id is None:
@@ -174,6 +185,7 @@ class LabCoinJar:
                                        "visit_key": visit_key, "updated_at": now,
                                        **({"target": dict(target)} if target is not None else {}),
                                        **({"wallet": wallet} if wallet is not None else {}),
+                                       **({"total_pct": total_pct} if total_pct is not None else {}),
                                        **({"last_credited_run_id": last_credited_run_id}
                                           if last_credited_run_id is not None else {})})
 
@@ -216,10 +228,37 @@ class LabCoinJar:
             return None
         return {"lab_id": target["lab_id"], "level": target.get("level")}
 
+    def held_of_total(self, route: Any, wallet: int | None = None) -> int:
+        """total_pct: what the Workshop leaves alone now. Another pct starts afresh."""
+        record = self._record(quiet=True)
+        same = record is not None and record.get("total_pct") == route.rules.coins.lab_share.pct
+        held = share_of_total(route, record["amount"] if same and record is not None else 0, wallet)
+        return min(held, wallet) if type(wallet) is int and wallet >= 0 else held
+
+    def _settle_total(self, route: Any, wallet: int | None, visit_key: str, now: float) -> int:
+        """Counted from the most coins the account had, so Workshop buys never
+        shrink it and only `spend` does. One wallet reading holds coins back at
+        once, but the jar grows by what two in a row agree on: a single misread
+        can't lock the Workshop out for good.
+        """
+        pct = route.rules.coins.lab_share.pct
+        held = self.held_of_total(route, wallet)
+        if type(wallet) is not int or wallet < 0:
+            return held
+        record = self._record(quiet=True)
+        seen = self._stored_wallet(record)
+        same = record is not None and record.get("total_pct") == pct
+        before = record["amount"] if same and record is not None else 0
+        amount = share_of_total(route, before, wallet if seen is None else min(wallet, seen))
+        if not same or amount != before or seen != wallet:
+            self._write(amount, visit_key, now, wallet=wallet, total_pct=pct)
+        return held
+
     def settle(self, route: Any, target: SaveTarget | None, wallet: int | None, visit_key: str,
                now: float, *, retired: Callable[[str, int | None], bool] | None = None) -> int:
         """The jar for this Workshop visit; grows at most once per visit key.
 
+        total_pct holds a share of all coins, see `_settle_total`.
         reserve_pct holds the existing amount; only explicit run payouts grow it.
         save_pct grows by pct% of
         the coins earned since the last scan's wallet, up to `target`'s price; an older jar
@@ -231,6 +270,8 @@ class LabCoinJar:
         Other modes, or save_pct with labs not auto-started, empty the jar.
         """
         rules = route.rules
+        if rules.coins.lab_share.mode == "total_pct":
+            return self._settle_total(route, wallet, visit_key, now)
         if rules.coins.lab_share.mode == "reserve_pct":
             record = self._record(quiet=True)
             amount = record["amount"] if record is not None else 0
@@ -292,5 +333,5 @@ class LabCoinJar:
             return 0
         amount = max(0, record["amount"] - max(0, coins))
         self._write(amount, record.get("visit_key"), now, self._stored_target(record),
-                    self._stored_wallet(record))
+                    self._stored_wallet(record), total_pct=record.get("total_pct"))
         return amount

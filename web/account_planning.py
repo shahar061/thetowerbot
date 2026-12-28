@@ -18,7 +18,7 @@ from fleet.build_route import EffectiveRoute, RouteBaseline, resolve_route
 from fleet.build_route_eval import RouteFacts, evaluate_workshop
 from fleet.build_route_preview_facts import load_preview_facts
 from fleet.build_route_store import RouteUnavailable
-from fleet.coin_share import jit_hold, workshop_ceiling, workshop_hold
+from fleet.coin_share import LabCoinJar, jit_hold, workshop_ceiling, workshop_hold
 from fleet.export_facts import apply_export, current_levels, read_export_workshop
 from fleet.lab_facts import persisted_lab_facts
 from fleet.resource_blocks import evaluate_lab_plan, legacy_lab_blocks
@@ -50,11 +50,14 @@ def _library_options(library: dict[str, Any]) -> list[dict[str, Any]]:
             for row in [*library["templates"], *library["strategies"]]]
 
 
-def _lab_hold(effective: EffectiveRoute, lab_plan: Any, wallet: int | None) -> tuple[int, bool]:
+def _lab_hold(choice: AccountChoice, effective: EffectiveRoute, lab_plan: Any,
+              wallet: int | None) -> tuple[int, bool]:
     """Coins the Workshop leaves for labs, and whether labs pause it altogether."""
     jar, paused = lab_plan.jar, False
     if effective.rules.coins.lab_share.mode == "just_in_time":
         jar, paused, _ = jit_hold(lab_plan.saving, wallet)
+    elif effective.rules.coins.lab_share.mode == "total_pct":
+        jar = LabCoinJar(choice.db_path.parent, choice.account_id or "", read_only=True).held_of_total(effective, wallet)
     elif effective.rules.coins.lab_share.mode == "labs_first":
         pending = [slot.next.price for slot in lab_plan.slots
                    if slot.next is not None and slot.next.price is not None
@@ -71,7 +74,7 @@ def _workshop_advice(choice: AccountChoice, root: Path, effective: EffectiveRout
     fallback_status = "review"
     budget = ""
     if facts is not None:
-        jar, paused = _lab_hold(effective, lab_plan, facts.wallet_coins)
+        jar, paused = _lab_hold(choice, effective, lab_plan, facts.wallet_coins)
         facts = replace(facts, lab_coin_jar=jar)
         evaluation = evaluate_workshop(effective, facts, None)
         decision = evaluation.decision
@@ -409,7 +412,7 @@ def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: 
         return {**result, "reason": "no_library_strategy"}
     effective = resolve_route(route, choice.instance or "", choice.account_id)
     export = ExportStore(choice.db_path, choice.account_id).projection()
-    kept, paused = _lab_hold(effective, _lab_plan(choice, effective, export, now), facts.wallet_coins)
+    kept, paused = _lab_hold(choice, effective, _lab_plan(choice, effective, export, now), facts.wallet_coins)
     # The forecast is about the readings, however old: `observed_at` says when.
     facts = replace(facts, now=facts.observed_at, lab_coin_jar=kept, prices={
         **facts.prices, **{row["id"]: row["price"] for row in listing if row["price"] is not None}})
