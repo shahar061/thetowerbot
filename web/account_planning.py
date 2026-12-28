@@ -399,7 +399,7 @@ def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: 
     if exported is not None:
         facts = apply_export(facts, exported, choice.db_path, maxed_at={})
     levels = current_levels(exported, choice.db_path) if exported is not None else {}
-    listing = workshop_preview.rows(facts, levels)
+    listing = workshop_preview.rows(facts, levels, exported.exported_at if exported is not None else 0)
     result.update(observed_at=facts.observed_at, wallet=facts.wallet_coins, upgrades=listing)
     if facts.observed_at is None:
         return {**result, "reason": "workshop_not_read"}
@@ -412,7 +412,7 @@ def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: 
     kept, paused = _lab_hold(effective, _lab_plan(choice, effective, export, now), facts.wallet_coins)
     # The forecast is about the readings, however old: `observed_at` says when.
     facts = replace(facts, now=facts.observed_at, lab_coin_jar=kept, prices={
-        **{row["id"]: row["price"] for row in listing if row["price"] is not None}, **facts.prices})
+        **facts.prices, **{row["id"]: row["price"] for row in listing if row["price"] is not None}})
     result.update(kept=kept, paused=paused,
                   next=workshop_preview.next_buys(effective, facts, levels, limit))
     return result
@@ -435,7 +435,7 @@ def register_account_planning_routes(app: FastAPI, *,
         return result
 
     @app.get("/api/account/workshop")
-    async def workshop(request: Request, limit: int = Query(default=24, ge=1, le=workshop_preview.MAX_BUYS)) -> dict[str, Any]:
+    async def workshop(request: Request, limit: int = Query(default=300, ge=1, le=workshop_preview.MAX_BUYS)) -> dict[str, Any]:
         choice = await run_in_threadpool(selected, request)
         try:
             result = await run_in_threadpool(workshop_snapshot, choice, fleet_root(), strategy_service, limit)

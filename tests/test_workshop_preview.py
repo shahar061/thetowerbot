@@ -55,6 +55,14 @@ def test_a_reached_maximum_moves_on_to_the_next_upgrade() -> None:
     assert [(row["id"], row["to_level"]) for row in result["buys"]] == [("attack_speed", top), ("damage", 7)]
 
 
+def test_a_price_read_before_the_level_is_not_shown_as_current() -> None:
+    old = replace(facts(10**9, damage=5), prices={"damage": 1}, price_evidence={"damage": {"observed_at": 100.0}})
+    row = next(row for row in workshop_preview.rows(old, {"damage": 5}, exported_at=200.0) if row["id"] == "damage")
+    assert (row["price"], row["price_source"]) == (LADDERS["damage"].next_coins[5], "at_most")
+    fresh = next(row for row in workshop_preview.rows(old, {"damage": 5}, exported_at=50.0) if row["id"] == "damage")
+    assert (fresh["price"], fresh["price_source"]) == (1, "read")
+
+
 def test_coins_kept_for_labs_are_left_alone() -> None:
     price = LADDERS["damage"].next_coins[5]
     held = replace(facts(price * 3, damage=5), lab_coin_jar=price * 3)

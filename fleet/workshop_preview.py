@@ -16,11 +16,11 @@ from fleet.build_route import EffectiveRoute
 from fleet.build_route_eval import RouteFacts, evaluate_workshop
 from transactions import abbreviation_slack
 
-MAX_BUYS = 60
+MAX_BUYS = 500
 _WAITING = {"save_coins", "wait_coins", "save"}
 
 
-def rows(facts: RouteFacts, levels: Mapping[str, int]) -> list[dict[str, Any]]:
+def rows(facts: RouteFacts, levels: Mapping[str, int], exported_at: float = 0) -> list[dict[str, Any]]:
     """Every Workshop upgrade: level, highest level and the next price."""
     ladders = workshop_levels.ladders()
     out = []
@@ -30,10 +30,10 @@ def rows(facts: RouteFacts, levels: Mapping[str, int]) -> list[dict[str, Any]]:
             continue
         level = levels.get(upgrade.id)
         maxed = upgrade.id in facts.maxed_ids or level == ladder.max_level
-        price = None if maxed else facts.prices.get(upgrade.id)
-        source = "read" if price is not None else None
-        if price is not None and facts.price_evidence.get(upgrade.id, {}).get("source") == "game_export":
-            source = "list"
+        price, evidence = None if maxed else facts.prices.get(upgrade.id), facts.price_evidence.get(upgrade.id, {})
+        source = None if price is None else "list" if evidence.get("source") == "game_export" else "read"
+        if source == "read" and level is not None and (evidence.get("observed_at") or 0) < exported_at:
+            price = None  # Read before the level was. Levels may have been bought since.
         if price is None and not maxed and level is not None and ladder.next_coins[level] is not None:
             # A discount lab makes the real price lower than this one.
             price, source = ladder.next_coins[level], "at_most"
@@ -73,7 +73,7 @@ def _after(facts: RouteFacts, levels: dict[str, int], uid: str, price: int) -> R
 
 
 def next_buys(route: EffectiveRoute, facts: RouteFacts, levels: Mapping[str, int],
-              limit: int = 24) -> dict[str, Any]:
+              limit: int = 300) -> dict[str, Any]:
     """The coming buys, repeated levels folded together, and why they end."""
     known = dict(levels)
     buys: list[dict[str, Any]] = []
