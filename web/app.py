@@ -265,6 +265,15 @@ class NextRun(BaseModel):
     stop: StrictBool | None = None
 
 
+class AreaHold(BaseModel):
+    """See holds.py. Absent means as it was."""
+
+    area: Literal["workshop", "labs", "cards"]
+    mode: Literal["free", "hold", "ask"] | None = None
+    skip: StrictBool | None = None
+    yes: StrictBool | None = None
+
+
 class AutopilotCommand(BaseModel):
     action: Literal["buy", "category", "scan"]
     category: Literal["ATTACK", "DEFENSE", "UTILITY"] | None = None
@@ -685,6 +694,17 @@ def create_app(
         except RunnerError as exc:
             raise HTTPException(exc.status_code, str(exc)) from None
 
+    @app.post("/api/holds")
+    def hold_area(body: AreaHold) -> dict[str, Any]:
+        """Skip the Workshop, labs or cards once, hold them, or say yes to them."""
+        request = getattr(runner, "hold_area", None)
+        if request is None:
+            raise HTTPException(412, "This backend cannot hold a part of the bot")
+        try:
+            return request(**body.model_dump())
+        except RunnerError as exc:
+            raise HTTPException(exc.status_code, str(exc)) from None
+
     @app.post("/api/missions/claim")
     def claim_missions() -> dict[str, Any]:
         """Arm one Home -> Missions -> claim -> Home walk.
@@ -941,6 +961,7 @@ def create_app(
         runtime_capabilities.append("advisor")
         runtime_capabilities.append("gem_collector")
         runtime_capabilities.append("run_plan")
+        runtime_capabilities.append("holds")
         runtime_capabilities.append("card_presets")
         if strategy_service is not None:
             runtime_capabilities.append("strategy_studio")

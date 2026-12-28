@@ -49,6 +49,7 @@ import lab_catalog
 import lab_screen
 from lab_starter_rollout import LabStarterRollout
 from lab_unlock_rollout import LabUnlockRollout
+from holds import Holds
 from identity_reverify import IdentityReverifier
 from labs import LabsState
 from local_env import load_local_env
@@ -420,6 +421,7 @@ class TowerBot:
                                   every=self.controls.snapshot().strategy.push_every_farm_runs,
                                   milestone_every=self.controls.snapshot().strategy.milestone_every_farm_runs)
         self.run_clock = self._new_run_clock()
+        self.holds = self._new_holds()
         self._farm_tier_since: float | None = None
         self._farm_tier_given_up: tuple[int, int] | None = None
         self._push_expected_tier: int | None = None
@@ -502,6 +504,7 @@ class TowerBot:
             from card_runtime import CardRuntime
             self.card_runtime = CardRuntime(self)
             self.shopping.queue_cards = self.card_runtime.queue_automatic
+            self.card_runtime.held = lambda: self.holds.held("cards") is not None
             self.cards_intro.queue_refresh = self.card_runtime.queue_refresh
             self.cards_intro.visit_owned = lambda: self.card_runtime.active
             account_state.card_context = self.card_runtime.context
@@ -557,6 +560,7 @@ class TowerBot:
                                       every=self.controls.snapshot().strategy.push_every_farm_runs,
                                       milestone_every=self.controls.snapshot().strategy.milestone_every_farm_runs)
             self.run_clock = self._new_run_clock()
+            self.holds = self._new_holds()
             self._push_expected_tier = None
             self._push_taps = 0
         if self.frames is not None:
@@ -792,6 +796,7 @@ class TowerBot:
 
     def _start_run(self, event: events.RunStarted, settings: Live) -> events.RunStarted:
         self.preset_walk.forget()
+        self.holds.battle_started()
         self._tournament_looks = 0
         if self.tournament_visit is not None and self.tournament_visit.in_run:
             attempt = self.tournament_visit.store.pending()
@@ -1220,7 +1225,7 @@ class TowerBot:
             return None
         policy = self.plan_coordinator.shopping_policy(self._reroll_shopping_base)
         self._reroll_shopping_policy = policy
-        return policy
+        return self._without_held(policy)
 
     def _claim_owed(self, settings: Any) -> bool:
         """True if a due free claim is worth leaving the death screen for.
@@ -1353,6 +1358,19 @@ class TowerBot:
         path = self.push_runs.path
         return RunClock(path.with_name(path.name.replace("-push-runs", "-run-plan")) if path is not None else None,
                         self.push_runs.state.account)
+
+    def _new_holds(self) -> Holds:
+        path = self.push_runs.path
+        return Holds(path.with_name(path.name.replace("-push-runs", "-holds")) if path is not None else None,
+                     self.push_runs.state.account)
+
+    def _without_held(self, policy: Shopping) -> Shopping:
+        """The shopping rules with the areas a person keeps closed taken out."""
+        if self.holds.held("cards") is not None and policy.cards.enabled:
+            policy = dataclasses.replace(policy, cards=dataclasses.replace(policy.cards, enabled=False))
+        if self.holds.held("workshop") is not None:
+            policy = dataclasses.replace(policy, workshop=(), enabled=policy.enabled and policy.cards.enabled)
+        return policy
 
     def _apply_run_plan(self, settings: Any, state: screens.ScreenState) -> None:
         """Between runs, turn what the plan or a person wants into the next run."""
@@ -1946,6 +1964,8 @@ class TowerBot:
         """Recheck the assigned route, its calibration gate and shared funds at the spend boundary."""
         if self.plan_coordinator is None or self.account_state is None or self.lab_runtime is None:
             return False
+        if operation != 'lab_repeat' and self.holds.held("labs") is not None:
+            return False
         route_runtime = getattr(self.plan_coordinator, 'route_runtime', None)
         revision = route_runtime.current().revision if route_runtime is not None else None
         if revision != self._lab_visit_revision:
@@ -2118,7 +2138,7 @@ class TowerBot:
         The legacy cadence-paced check (`due`) is unchanged; while nothing is
         armed, BATTLE navigation proceeds normally.
         """
-        if self.plan_coordinator is None or self.lab_visit is None:
+        if self.plan_coordinator is None or self.lab_visit is None or self.holds.held("labs") is not None:
             return False
         options = self.plan_coordinator.lab_visit_options()
         route_runtime = getattr(self.plan_coordinator, 'route_runtime', None)
@@ -2231,7 +2251,7 @@ class TowerBot:
 
     def _lab_start_due(self, now: float) -> bool:
         """Whether a lab start is due, from slot state alone (never the wallet)."""
-        if self.plan_coordinator is None:
+        if self.plan_coordinator is None or self.holds.held("labs") is not None:
             return False
         options = self.plan_coordinator.lab_visit_options()
         if not options.start_research:
@@ -2994,6 +3014,11 @@ class TowerBot:
                     self.progress.observe_capability(
                         'workshop', 'actionable_unknown',
                         self.plan_coordinator.route_error or 'prerequisite_unknown', 120)
+
+        if self.holds.once and (state is screens.ScreenState.GAME_OVER
+                or state is screens.ScreenState.MAIN_MENU and self._fresh_battle()):
+            self.holds.between_battles()
+        shopping_policy = self._without_held(shopping_policy)
 
         # A crashed spend owns the device, even if startup finds a different
         # screen. No speed, claim, navigation or battle action may precede proof.
