@@ -1,0 +1,202 @@
+[
+  {
+    "text": "820.04K",
+    "confidence": 0.9987,
+    "rect": [
+      91,
+      29,
+      217,
+      44
+    ]
+  },
+  {
+    "text": "1797",
+    "confidence": 0.9996,
+    "rect": [
+      442,
+      27,
+      116,
+      48
+    ]
+  },
+  {
+    "text": "26",
+    "confidence": 0.9997,
+    "rect": [
+      723,
+      27,
+      73,
+      48
+    ]
+  },
+  {
+    "text": "BATTLE",
+    "confidence": 0.993,
+    "rect": [
+      31,
+      111,
+      199,
+      43
+    ]
+  },
+  {
+    "text": "MISSIONS",
+    "confidence": 0.973,
+    "rect": [
+      928,
+      205,
+      120,
+      29
+    ]
+  },
+  {
+    "text": "THETOWER",
+    "confidence": 0.995,
+    "rect": [
+      336,
+      238,
+      410,
+      55
+    ]
+  },
+  {
+    "text": "3/8",
+    "confidence": 0.9948,
+    "rect": [
+      958,
+      232,
+      60,
+      31
+    ]
+  },
+  {
+    "text": "OPEN",
+    "confidence": 0.9973,
+    "rect": [
+      61,
+      381,
+      124,
+      42
+    ]
+  },
+  {
+    "text": "Ends in",
+    "confidence": 0.9702,
+    "rect": [
+      68,
+      647,
+      104,
+      32
+    ]
+  },
+  {
+    "text": "2d6h",
+    "confidence": 0.9956,
+    "rect": [
+      81,
+      676,
+      82,
+      34
+    ]
+  },
+  {
+    "text": "MILESTONES",
+    "confidence": 0.9947,
+    "rect": [
+      415,
+      815,
+      251,
+      36
+    ]
+  },
+  {
+    "text": "Total Coin Bonus",
+    "confidence": 0.9386,
+    "rect": [
+      313,
+      1019,
+      457,
+      52
+    ]
+  },
+  {
+    "text": "Ends in",
+    "confidence": 0.9931,
+    "rect": [
+      71,
+      1057,
+      98,
+      32
+    ]
+  },
+  {
+    "text": "1d21h",
+    "confidence": 0.9959,
+    "rect": [
+      77,
+      1089,
+      89,
+      31
+    ]
+  },
+  {
+    "text": "x1.50",
+    "confidence": 0.9894,
+    "rect": [
+      508,
+      1094,
+      109,
+      45
+    ]
+  },
+  {
+    "text": "NewDifficulty TierAvailable",
+    "confidence": 0.9821,
+    "rect": [
+      467,
+      1224,
+      441,
+      31
+    ]
+  },
+  {
+    "text": "Tier 1",
+    "confidence": 0.9525,
+    "rect": [
+      479,
+      1299,
+      123,
+      46
+    ]
+  },
+  {
+    "text": "Highest Wave: 470",
+    "confidence": 0.9978,
+    "rect": [
+      336,
+      1389,
+      407,
+      52
+    ]
+  },
+  {
+    "text": "x1.0",
+    "confidence": 0.9853,
+    "rect": [
+      532,
+      1472,
+      98,
+      47
+    ]
+  },
+  {
+    "text": "BATTLE",
+    "confidence": 0.999,
+    "rect": [
+      448,
+      1917,
+      184,
+      45
+    ]
+  }
+]
