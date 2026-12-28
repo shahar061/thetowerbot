@@ -16,11 +16,12 @@ import cv2
 from config import Rect
 from device import Image
 from geometry import supported_frame
-from labs import LabEntry, LabJob, LabsReading
+from labs import MAX_LAB_SPEED_UP, LabEntry, LabJob, LabsReading
 import ocr
 
 
 _NAME_LEVEL = re.compile(r"^(?P<name>.+?)\s*Lv\.?\s*(?P<level>\d+)$", re.I)
+_SPEED_UP = re.compile(r"(\d(?:\.\d+)?)X")
 _DURATION = re.compile(r"(\d+)\s*([dhms])", re.I)
 _MIN_CONFIDENCE = .9
 # "Unlock Nth lab" labels as OCR reads them ("2nd" is sometimes "Znd").
@@ -167,6 +168,16 @@ def _duration_seconds(text: str) -> float | None:
         return None
     factors = {"d": 86400, "h": 3600, "m": 60, "s": 1}
     return float(sum(int(number) * factors[unit.lower()] for number, unit in matches))
+
+
+def _speed_up(heading: ocr.TextBox, boxes: Sequence[ocr.TextBox], width: int) -> float | None:
+    """The speed-up in a card's heading row, such as 3x. None when it shows none."""
+    middle = heading.rect.y + heading.rect.h / 2
+    found = [match for box in boxes
+             if box.rect.x > width * .85 and box.rect.y <= middle <= box.rect.y + box.rect.h
+             and (match := _SPEED_UP.fullmatch(_normalized(box.text)))]
+    speed = float(found[0][1]) if len(found) == 1 else 0.
+    return speed if 1 < speed <= MAX_LAB_SPEED_UP else None
 
 
 def _coin_balance(boxes: tuple[ocr.TextBox, ...], width: int, height: int) -> int | None:
@@ -378,8 +389,10 @@ def read_slots(screen: Image, boxes: tuple[ocr.TextBox, ...], *,
                 jobs.append(unknown)
                 continue
             timer, seconds = timers[0]
-            jobs.append(LabJob(slot, identity, name.text, observed_at + seconds,
-                               seconds, None, "unknown", "researching",
+            # The countdown ignores the speed-up: at 3x it loses three seconds each second.
+            speed = _speed_up(heading, valid, width)
+            jobs.append(LabJob(slot, identity, name.text, observed_at + seconds / (speed or 1.),
+                               seconds, speed, "unknown", "researching",
                                min(name.confidence, timer.confidence), rect,
                                source_level=target - 1, target_level=target,
                                native_repeat=repeats.get(slot, "unknown")))

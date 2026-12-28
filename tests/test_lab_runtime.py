@@ -4,10 +4,13 @@ from __future__ import annotations
 from dataclasses import replace
 import json
 from pathlib import Path
+import re
 from unittest.mock import patch
 
 import pytest
 
+from lab_screen import read_slots
+from labs import LabsReading
 from tests.test_lab_screen import frame, recorded
 
 
@@ -17,7 +20,6 @@ def runtime(root: Path, account_id: str = "ACCOUNT-A", **scope: object) -> objec
 
 
 def observation(now: float = 1000.) -> object:
-    from lab_screen import read_slots
     return read_slots(frame("menu_labs_active"), recorded("menu_labs_active"), observed_at=now)
 
 
@@ -67,6 +69,41 @@ def test_scope_change_cannot_restore_other_accounts_or_worker_generations(tmp_pa
                     runtime(tmp_path, epoch=1)):
         assert all(j.state == "unknown" for j in changed.snapshot().slots)
         assert changed.snapshot().slots_owned is None
+
+
+def sped_up(now: float, start: float, speeds: dict[int, str]) -> LabsReading:
+    """The recorded page with speed-ups: their countdown loses that many seconds each second."""
+    boxes = list(recorded("menu_labs_active"))
+    timers = {1: 497473, 5: 1659856}
+    for slot, speed in speeds.items():
+        heading = next(box for box in boxes if box.text.replace(" ", "") == f"Lab{slot}")
+        if speed:
+            boxes.append(replace(heading, text=speed, rect=heading.rect._replace(x=1005, w=56)))
+        below = [box for box in boxes if box.rect.y > heading.rect.y and re.fullmatch(r"(\d+[dhms]\s*)+", box.text)]
+        timer = min(below, key=lambda box: box.rect.y)
+        left = int(timers[slot] - round((now - start) * 3))
+        boxes[boxes.index(timer)] = replace(timer, text=f"{left // 86400}d {left % 86400 // 3600}h {left % 3600 // 60}m {left % 60}s")
+    return read_slots(frame("menu_labs_active"), tuple(boxes), observed_at=now)
+
+
+@pytest.mark.parametrize("first,second", [("3x", "3x"), ("", ""), ("3x", ""), ("", "3x")])
+def test_a_sped_up_lab_is_the_same_job_in_two_readings(tmp_path: Path, first: str, second: str) -> None:
+    store = runtime(tmp_path)
+    store.observe(sped_up(1000., 1000., {1: first, 5: first}))
+    store.observe(sped_up(1004., 1000., {1: second, 5: second}))
+    snapshot = store.snapshot()
+    assert snapshot.strip_complete and snapshot.slots_owned == 5
+    job = snapshot.slots[0]
+    assert job.confirmed and job.remaining_s == 497473 - 12
+    if second:
+        assert job.speed_multiplier == 3. and job.expected_finish == pytest.approx(1004. + (497473 - 12) / 3)
+
+
+def test_a_sudden_jump_of_the_countdown_is_not_the_same_reading(tmp_path: Path) -> None:
+    store = runtime(tmp_path)
+    store.observe(sped_up(1000., 1000., {1: "", 5: ""}))
+    store.observe(sped_up(1004., 900., {1: "", 5: ""}))
+    assert not store.snapshot().strip_complete and not store.snapshot().slots[0].confirmed
 
 
 def test_timer_correction_preserves_job_generation_and_observed_wall_time(tmp_path: Path) -> None:

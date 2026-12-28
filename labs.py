@@ -59,6 +59,8 @@ _CONFIRM_WINDOW = 30.
 # agree on the absolute finish time rather than on the digits. Two seconds
 # covers the redraw; a wider gap is a different job, not the same one ticking.
 _COMPLETION_TOLERANCE = 2.
+# The fastest speed-up a card is believed to show.
+MAX_LAB_SPEED_UP = 8.
 
 
 @dataclass(frozen=True)
