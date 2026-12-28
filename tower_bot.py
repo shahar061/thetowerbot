@@ -127,7 +127,7 @@ from sinks.sse import SseSink
 from sinks.state import BotState, StateSink
 from sinks.store import StoreSink
 from sinks.tui import TuiSink
-from strategy import MIN_INTERVAL, ControlError, Shopping, Strategy, StrategyStore
+from strategy import MIN_INTERVAL, ControlError, GemCollector, Shopping, Strategy, StrategyStore
 from telegram_report import TelegramConfig, TelegramReporter
 from telegram_settings import TelegramSettingsStore, legacy_telegram_interval_from_env
 
@@ -378,10 +378,9 @@ class TowerBot:
         }
         self.navigator = Navigator(templates, bus, cooldown=navigation_cooldown)
         self.speed = speed.SpeedController(bus=bus)
-        # Always on, with no strategy field of its own: the gem is free, it
-        # is rare, and there is no configuration anyone would want other
-        # than "take it". It still only ever acts inside a confirmed,
-        # unpaused battle - that is the branch it lives in, not a setting.
+        # Taken unless the strategy's gem collector says otherwise. It only
+        # ever acts inside a confirmed, unpaused battle - that is the branch
+        # it lives in, not a setting.
         self.gem = gem_claim.FloatingGemClaim(bus=bus, reader=self.reader)
         # Consecutive scans a menu page has held every action with nothing
         # walking. See the deadlock note in run_once.
@@ -1464,6 +1463,15 @@ class TowerBot:
         except Exception:  # noqa: BLE001 - an unread frame is not a visible panel
             return False
         return panel_visible(reads.screen, boxes)
+
+    def _ads_wanted(self, gems: GemCollector) -> bool:
+        """May a new gem ad be started in this run? One under way is finished."""
+        if not gems.ads:
+            return False
+        if not gems.ads_farming_only:
+            return True
+        tournament = self.tournament_visit is not None and self.tournament_visit.in_run
+        return not tournament and self.push_runs.state.purpose in (None, "farm")
 
     def _in_game_ad_gate(self) -> str | None:
         """What holds the six-gem tile back this scan (None: free to observe).
@@ -3403,10 +3411,11 @@ class TowerBot:
             # this scan: without the anchor there is no HUD to measure the
             # search region or the gem counter from, and a fixed-pixel
             # fallback would be wrong on any emulator with a display cutout.
-            if cash_anchor is not None and self.gem.observe(
+            gems = settings.strategy.gems
+            if cash_anchor is not None and (gems.floating or self.gem.active) and self.gem.observe(
                 screen=self.screen, anchor=cash_anchor, device=self.device,
                 policy=settings.strategy, now=time.time(),
-                run_id=self.runs.current_id,
+                run_id=self.runs.current_id, rules=gems,
             ):
                 # The gem tap changed the game after this frame was captured.
                 # A purchase or navigation tap based on the same image would
@@ -3423,7 +3432,8 @@ class TowerBot:
             # The six-gem video tile is a battle HUD action. Once tapped,
             # its claim walk owns every frame, including unclassified ads.
             ad_gate = self._in_game_ad_gate()
-            if (ad_gate is None
+            ads_wanted = self._ads_wanted(gems)
+            if (ad_gate is None and ads_wanted
                     and self.in_game_ad.observe(
                         self.screen, cash_anchor, self.device,
                         settings.strategy, time.time(), self.runs.current_id,
@@ -3436,7 +3446,8 @@ class TowerBot:
                     duration_ms=(time.monotonic() - started) * 1000,
                     wallet=self.wallet, wave=self._reported_wave(state)))
                 return True
-            self._note_ad_blocked(self._ad_blocked_reason(ad_gate, cash_anchor))
+            self._note_ad_blocked(
+                self._ad_blocked_reason(ad_gate, cash_anchor) if ads_wanted else None)
 
             # The in-battle menu's badged hamburger, opportunistic like the
             # gem above: only when nothing else already owns the tap (a

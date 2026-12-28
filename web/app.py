@@ -919,6 +919,7 @@ def create_app(
         if runner is not None:
             runtime_capabilities.append("autopilot")
         runtime_capabilities.append("advisor")
+        runtime_capabilities.append("gem_collector")
         if strategy_service is not None:
             runtime_capabilities.append("strategy_studio")
         if fleet is not None:
