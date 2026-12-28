@@ -12,7 +12,7 @@ import db
 import game_export
 import workshop_levels
 from fleet.build_route_runtime import BuildRouteRuntime
-from fleet.export_facts import read_export_workshop
+from fleet.export_facts import read_export_workshop, with_export_lab_levels
 from fleet.reroll_progress import RerollProgress
 from game_export_store import ExportStore
 from tests.test_reroll_progress import complete_starter, worker
@@ -126,3 +126,19 @@ def test_another_account_or_a_missing_file_gives_nothing(tmp_path: Path) -> None
     assert read_export_workshop(path, ACCOUNT, now=time.time()) is None
     ingest(progress.root, time.time() - 60, levels=attack_levels(damage=5))
     assert read_export_workshop(path, "ACCOUNT-B", now=time.time()) is None
+
+
+def test_exported_lab_levels_replace_older_screen_readings(progress: RerollProgress) -> None:
+    ingest(progress.root, time.time() - 60, levels=attack_levels(), discount=7)
+    path = progress.root / "tower_bot.db"
+    seen = {"labs.workshop-attack-discount": 3, "labs.health": 4}
+    levels = with_export_lab_levels(seen, path, ACCOUNT, now=time.time())
+    assert levels["labs.workshop-attack-discount"] == 7
+    # A level the bot saw start after the export stays.
+    assert levels["labs.health"] == 4
+    assert with_export_lab_levels(seen, path, "ANOTHER", now=time.time()) == seen
+
+
+def test_an_impossible_lab_level_rejects_them_all(progress: RerollProgress) -> None:
+    ingest(progress.root, time.time() - 60, levels=attack_levels(), discount=100)
+    assert with_export_lab_levels(None, progress.root / "tower_bot.db", ACCOUNT, now=time.time()) is None

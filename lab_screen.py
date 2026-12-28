@@ -135,16 +135,21 @@ def replace_card_y(card: PickerCard, dy: int) -> PickerCard:
     return replace(card, rect=(x, y + dy, w, h))
 
 
+def _letters(text: str) -> str:
+    return re.sub(r'[^a-z0-9]+', '', text.casefold())
+
+
 def _research_identity(name: str | None) -> str | None:
     from concepts import REGISTRY
     match = _NAME_LEVEL.fullmatch(name.strip()) if name else None
     if match is None:
         return None
-    # OCR may drop or double inner spaces ("GameSpeed"), as the legacy
-    # Game\s*Speed filter tolerated; identity must still be unique.
-    wanted = re.sub(r'\s+', '', match['name']).casefold()
+    # OCR drops or doubles inner spaces ("GameSpeed") and reads " - " and " / "
+    # loosely, so only letters and digits count. The game's own spelling is an
+    # alias where the wiki's differs. Identity must still be unique.
+    wanted = _letters(match['name'])
     identities = [c.concept_id for c in REGISTRY.concepts if c.domain == 'labs'
-                  and re.sub(r'\s+', '', c.name).casefold() == wanted]
+                  and any(_letters(label) == wanted for label in (c.name, *c.aliases))]
     return identities[0] if len(identities) == 1 else None
 
 

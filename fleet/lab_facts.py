@@ -17,6 +17,7 @@ from account_state import completed_lab_levels
 from fleet.build_route_preview_facts import read_lab_slots
 from fleet.build_route import is_lab_list
 from fleet.coin_share import LabCoinJar, SaveTarget, jit_hold
+from fleet.export_facts import with_export_lab_levels
 from fleet.reroll_lifetime import read_lifetime
 from fleet.resource_blocks import LabFacts, _slot_context, evaluate_lab_plan
 from lab_plan import LabCadence
@@ -81,8 +82,9 @@ def persisted_lab_facts(worker_root: Path, account_id: str, *, now: float, coins
                     slots=read_lab_slots(worker_root, account_id), available_coins=coins,
                     account_id=account_id, best_waves=waves or None,
                     coins_per_hour=coins_per_hour(worker_root, account_id),
-                    completed_levels=_completed_levels(db_path, account_id,
-                                                       worker_root=worker_root, now=now),
+                    completed_levels=with_export_lab_levels(
+                        _completed_levels(db_path, account_id, worker_root=worker_root, now=now),
+                        db_path, account_id, now=now),
                     slot_ownership=cadence.slot_records())
 
 
