@@ -388,6 +388,11 @@ export interface Strategy {
   /** Optional for the same reason `autopilot` is: a profile served by a
    * backend older than the claim scheduler carries no such key. */
   claims?: Claims;
+  /** Present only when a farming tier, planned runs or rest hours are set. */
+  runs?: {
+    farm_tier: number | null; push_days: number[]; push_hour: number;
+    milestone_days: number[]; milestone_hour: number; rest_from: number | null; rest_until: number | null;
+  };
   /** Present only when it differs from "take every free gem". */
   gems?: {
     ads: boolean; ads_farming_only: boolean; floating: boolean;

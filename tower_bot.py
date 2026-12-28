@@ -121,6 +121,7 @@ from supervisor import DeviceSupervisor, RecoveryState
 from policy import AutopilotPolicy
 from runs import RunTracker
 from push_runs import PushRuns, push_policy
+from run_clock import RunClock
 from shopping import ShoppingSession, header_numbers
 from snapshots import SnapshotWriter
 from sinks.log import LogSink
@@ -418,6 +419,9 @@ class TowerBot:
         self.push_runs = PushRuns(push_path, push_account,
                                   every=self.controls.snapshot().strategy.push_every_farm_runs,
                                   milestone_every=self.controls.snapshot().strategy.milestone_every_farm_runs)
+        self.run_clock = self._new_run_clock()
+        self._farm_tier_since: float | None = None
+        self._farm_tier_given_up: tuple[int, int] | None = None
         self._push_expected_tier: int | None = None
         self._push_taps = 0
         # When each claim last landed, and the wave each tier's ladder was
@@ -552,6 +556,7 @@ class TowerBot:
             self.push_runs = PushRuns(self.push_runs.path, scope.account_id,
                                       every=self.controls.snapshot().strategy.push_every_farm_runs,
                                       milestone_every=self.controls.snapshot().strategy.milestone_every_farm_runs)
+            self.run_clock = self._new_run_clock()
             self._push_expected_tier = None
             self._push_taps = 0
         if self.frames is not None:
@@ -655,7 +660,9 @@ class TowerBot:
             self.tournament_visit = TournamentVisit(store, self._tournament_config(settings))
             self._tournament_scope = scope
         self.tournament_visit.config = self._tournament_config(settings)
-        self.tournament_visit.entering = settings.strategy.enter_tournaments
+        # A tournament is a run too: none starts after a stop or in the rest hours.
+        self.tournament_visit.entering = (settings.strategy.enter_tournaments
+            and self.run_clock.resting(settings.strategy.runs, time.time()) is None)
         self.tournament_visit.cards_ready = self.preset_walk.ready(
             settings.strategy.card_presets.wanted("tournament"))
         return self.tournament_visit
@@ -1340,6 +1347,69 @@ class TowerBot:
         if nav_arrow.arrow_over(self.screen, self.templates, 'CARDS') is not True:
             return False
         return self.cards_intro.request()
+
+    def _new_run_clock(self) -> RunClock:
+        """The run plan's memory, kept beside the push cadence and bound like it."""
+        path = self.push_runs.path
+        return RunClock(path.with_name(path.name.replace("-push-runs", "-run-plan")) if path is not None else None,
+                        self.push_runs.state.account)
+
+    def _apply_run_plan(self, settings: Any, state: screens.ScreenState) -> None:
+        """Between runs, turn what the plan or a person wants into the next run."""
+        if (settings.paused or state not in (screens.ScreenState.GAME_OVER, screens.ScreenState.MAIN_MENU)
+                or self.tournament_visit is not None and self.tournament_visit.in_run):
+            return
+        now = time.time()
+        kind = self.run_clock.due(settings.strategy.runs, now)
+        if kind is not None and self.push_runs.schedule(kind):
+            self.run_clock.take(kind, now)
+            logger.info("Run plan: the next run is a %s run", kind)
+
+    def _battle_offered(self) -> bool:
+        """BATTLE on the main menu. RESUME BATTLE is a run under way, never held back."""
+        battle = config.NAV_BUTTONS["MAIN_MENU"][0][1]
+        return vision.locate_template(self.screen, self.templates.get(battle), .8) is not None
+
+    def _farm_tier_wanted(self, settings: Any) -> int | None:
+        """The planned farming tier, unless it could not be reached since the last run."""
+        tier = settings.strategy.runs.farm_tier
+        return None if tier is None or self._farm_tier_given_up == (tier, self.runs.completed) else tier
+
+    def _advance_farm_tier(self, settings: Any, boxes: Sequence[ocr.TextBox]) -> bool:
+        """Hold BATTLE while stepping to the planned farming tier.
+
+        Unlike a push this gives up: a tier that is not open or not readable
+        must not keep the bot from farming where it stands.
+        """
+        target = self._farm_tier_wanted(settings)
+        if target is None or not self._battle_offered():
+            return False
+        now = time.monotonic()
+        if now - self._tier_tap_at < config.NAVIGATION_COOLDOWN_SECONDS:
+            return True
+        if self._farm_tier_since is None:
+            self._farm_tier_since, self._push_taps = now, 0
+        panel = tier_select.read_panel(self.screen, self.templates, boxes)
+        if panel is not None:
+            self._ladder_tier = panel.tier
+            if panel.tier == target:
+                self._farm_tier_since = None
+                return False
+        arrow = None if panel is None else panel.next if target > panel.tier else panel.previous
+        if arrow is None and now - self._farm_tier_since < 15:
+            return True
+        if arrow is None or not arrow.available or self._push_taps >= 64:
+            logger.warning("Farming tier %d cannot be reached from tier %s; farming here until the next run ends",
+                           target, panel.tier if panel is not None else "unknown")
+            self._farm_tier_since, self._farm_tier_given_up = None, (target, self.runs.completed)
+            return False
+        x, y = jitter.point(*arrow.point, settings.strategy.tap_jitter_px)
+        jitter.pause(settings.strategy.tap_delay, settings.strategy.timing_jitter)
+        tap(self.device, x, y)
+        self._tier_tap_at = self._farm_tier_since = now
+        self._push_taps += 1
+        self.bus.publish(events.Tapped(action="farm:tier", x=x, y=y, score=arrow.score))
+        return True
 
     def _advance_push(self, settings: Any, boxes: Sequence[ocr.TextBox]) -> bool:
         """Hold BATTLE until a push's observed tier round trip is complete."""
@@ -2886,6 +2956,7 @@ class TowerBot:
         if state is screens.ScreenState.GAME_OVER:
             # RunTracker has no open run when startup finds a death modal.
             self.push_runs.ended(abandoned=False)
+        self._apply_run_plan(settings, state)
         if state not in (screens.ScreenState.GAME_OVER, screens.ScreenState.MAIN_MENU):
             self._lab_home_pending = False  # a run started: the detour is moot
         shopping_policy = settings.strategy.shopping
@@ -3818,8 +3889,12 @@ class TowerBot:
             # be asked at all. Same gate begin() uses, so a detour is only
             # taken when the visit it exists for will actually start.
             push_owned_menu = self.push_runs.needs_home
+            farm_tier = self._farm_tier_wanted(settings)
+            resting = self.run_clock.resting(settings.strategy.runs, time.time())
             tier_selecting = (state is screens.ScreenState.MAIN_MENU
-                              and (self._advance_push(settings, reads.full()) if push_owned_menu
+                              and (True if resting is not None and self._battle_offered()
+                                   else self._advance_push(settings, reads.full()) if push_owned_menu
+                                   else self._advance_farm_tier(settings, reads.full()) if farm_tier is not None
                                    else self._advance_tier(settings)))
             if not tier_selecting:
                 # _lab_start_due spends its pacing on the first True; latch it so
@@ -3834,7 +3909,8 @@ class TowerBot:
                     self.device,
                     now=time.monotonic(),
                     tuning=settings.strategy,
-                    go_home=(self.push_runs.needs_home
+                    go_home=(self.push_runs.needs_home or resting is not None
+                             or (farm_tier is not None and self._ladder_tier not in (None, farm_tier))
                              or (self.tournament_visit is not None and self.tournament_visit.due(time.time()))
                              or not self.preset_walk.ready(
                                  settings.strategy.card_presets.wanted(self._next_run_kind(time.time())))

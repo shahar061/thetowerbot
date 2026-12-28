@@ -6,7 +6,7 @@ import type { createSingleStudioClient } from '@/lib/strategyClient';
 
 const BOT_FIELDS = ['interval', 'menu_interval', 'click_cooldown', 'auto_navigate',
   'max_runs', 'push_every_farm_runs', 'milestone_every_farm_runs', 'navigation_cooldown', 'screen_confirmations', 'tap_jitter_px',
-  'timing_jitter', 'tap_delay', 'target_speed', 'auto_fastest', 'auto_pick_perks', 'claims', 'gems'] as const;
+  'timing_jitter', 'tap_delay', 'target_speed', 'auto_fastest', 'auto_pick_perks', 'claims', 'gems', 'runs'] as const;
 
 export function BotSettings({ client, onDirty, push }: {
   client: ReturnType<typeof createSingleStudioClient>; onDirty: (dirty: boolean) => void;

@@ -1,0 +1,32 @@
+{
+  "source_url": "https://www.tower-hub.com/wiki/workshop/workshop-upgrades",
+  "verified_in_game": false,
+  "unlock": {"tier": 12, "wave": 60, "lab": "labs.workshop-enhancement"},
+  "first_level_coins": 5000000000,
+  "tracks": {
+    "attack": [
+      {"name": "Damage", "after_coins": 0, "max_level": 600},
+      {"name": "Rend Armor", "after_coins": 50000000000, "max_level": 600},
+      {"name": "Critical Factor", "after_coins": 500000000000, "max_level": 600},
+      {"name": "Damage/Meter", "after_coins": 5000000000000, "max_level": 600},
+      {"name": "Super Crit Multi", "after_coins": 50000000000000, "max_level": 600},
+      {"name": "Attack Speed", "after_coins": 500000000000000, "max_level": 100}
+    ],
+    "defense": [
+      {"name": "Health", "after_coins": 0, "max_level": 600},
+      {"name": "Health Regen", "after_coins": 50000000000, "max_level": 600},
+      {"name": "Defense Absolute", "after_coins": 500000000000, "max_level": 600},
+      {"name": "Land Mines", "after_coins": 5000000000000, "max_level": 600},
+      {"name": "Wall Health", "after_coins": 50000000000000, "max_level": 600},
+      {"name": "Orb Size", "after_coins": 500000000000000, "max_level": 250}
+    ],
+    "utility": [
+      {"name": "Cash Bonus", "after_coins": 0, "max_level": 600},
+      {"name": "Coin Bonus", "after_coins": 50000000000, "max_level": 300},
+      {"name": "Cells/Kill Bonus", "after_coins": 500000000000, "max_level": 300},
+      {"name": "Free Upgrades", "after_coins": 5000000000000, "max_level": 150},
+      {"name": "Packages", "after_coins": 50000000000000, "max_level": 600},
+      {"name": "Enemy Level Skips", "after_coins": 500000000000000, "max_level": 60}
+    ]
+  }
+}

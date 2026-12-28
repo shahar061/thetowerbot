@@ -162,6 +162,17 @@ def test_tournaments_can_be_switched_off(tmp_path: Path, monkeypatch) -> None:
     assert bot.tournament_visit.store.pending() is None
 
 
+def test_no_tournament_starts_after_a_stop(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setattr("tower_bot.time.time", lambda: 1791590400)
+    bot, _, device = configured(tmp_path)
+    bot.run_clock.ask(stop=True)
+    advance(bot, "menu_tournament_open")
+    assert not device.click.called and bot._next_run_kind(1791590400) == "farm"
+    bot.run_clock.ask(stop=False)
+    advance(bot, "menu_tournament_open")
+    assert bot._next_run_kind(1791590400) == "tournament"
+
+
 def test_settings_survive_a_round_trip_and_refuse_nonsense() -> None:
     strategy = Strategy.from_config().merged({"card_presets": {"farm": 1, "tournament": 2}, "enter_tournaments": False})
     again = Strategy.from_dict(strategy.to_dict())

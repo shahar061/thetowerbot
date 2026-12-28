@@ -114,6 +114,14 @@ class PushRuns:
         if self.state.kind == "milestone" and not abandoned and self.state.target_tier is not None:
             self.state.milestone_next_tier = max(1, self.state.target_tier - 1)
 
+    def schedule(self, kind: str) -> bool:
+        """Make the next run a push or milestone run. False while one is under way."""
+        if self.blocker or self.state.phase != "farming" or self.state.run_id is not None:
+            return False
+        self.state.kind, self.state.phase = kind, "selecting"
+        self._save()
+        return True
+
     def _schedule(self) -> None:
         if self.state.phase != "farming":
             return
