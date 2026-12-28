@@ -75,6 +75,8 @@ class RouteFacts:
     # Workshop rows read as MAX with no later buy or priced read. A tuple, not
     # a set: the facts snapshot is written with json.dump(asdict(facts)).
     maxed_ids: tuple[str, ...] = ()
+    # Exact Workshop levels: the game's export plus the confirmed buys since.
+    workshop_levels: Mapping[str, int] = field(default_factory=dict)
     # The battle panel's open category (ATTACK, DEFENSE or UTILITY).
     battle_tab: str | None = None
 

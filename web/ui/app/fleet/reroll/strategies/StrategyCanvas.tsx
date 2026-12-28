@@ -45,9 +45,10 @@ export function StrategyCanvas({ blocks, names, selected, locked, target, onSele
           <button type="button" aria-pressed={selected === block.id} onClick={() => onSelect(block.id)} className={styles.blockMain}>
             <span className={styles.blockKind}><Icon size={14} />{block.type === "native" ? "LEGACY BUILT-IN" : kind.toUpperCase()}<GripVertical size={14} className={styles.grip} /></span>
             <strong>{title}</strong><span className={styles.blockDetail}>{blockDetail(block)}</span>
-            {block.type === "pool" && (block.targets || block.level_caps) && <span className={styles.chips}>
+            {block.type === "pool" && (block.targets || block.level_caps || block.stop_levels) && <span className={styles.chips}>
               {Object.entries(block.targets ?? {}).map(([id, value]) => <span key={`t-${id}`}>{names.get(id) ?? id} → {value}</span>)}
               {Object.entries(block.level_caps ?? {}).map(([id, cap]) => <span key={`c-${id}`}>{names.get(id) ?? id} ≤ {cap.base}{cap.per_level_of ? ` + ${cap.step ?? 1}/${names.get(cap.per_level_of) ?? cap.per_level_of}` : ""}</span>)}
+              {Object.entries(block.stop_levels ?? {}).map(([id, level]) => <span key={`s-${id}`}>{names.get(id) ?? id} to level {level}</span>)}
             </span>}
             {block.type === "native" && block.phase === "objectives" && <span className={styles.chips}>{block.policy === "turtle"
               ? <><span>Def. Abs · base target 5 buys</span><span>Thorns · 51% stat</span></>

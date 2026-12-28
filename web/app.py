@@ -951,6 +951,7 @@ def create_app(
             runtime_capabilities.append("general_lab_reserve")
             runtime_capabilities.append("workshop_keep_coins")
             runtime_capabilities.append("lab_total_share")
+            runtime_capabilities.append("strategy_lists")
         if telegram_store is not None:
             runtime_capabilities.append("telegram")
 

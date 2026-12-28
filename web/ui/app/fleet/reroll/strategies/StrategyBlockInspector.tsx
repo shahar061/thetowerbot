@@ -89,7 +89,7 @@ export function StrategyBlockInspector({ block, lane, catalog, locked, isGoal = 
             onChange({ ...base, field });
           }}>
             <option value="best_tier_1_wave">Highest Tier 1 wave</option>{lane === "battle" && <option value="wave">Current wave</option>}<option value="wallet">Available {lane === "battle" ? "cash" : "coins"}</option>
-            <option value="upgrade_value">Upgrade value</option>{lane === "battle" && <option value="def_abs_coverage">Def. Abs coverage</option>}</select></label>
+            <option value="upgrade_value">Upgrade value</option>{lane === "battle" && <><option value="def_abs_coverage">Def. Abs coverage</option><option value="battle_health_pct">Tower health %</option></>}</select></label>
           {block.field === "upgrade_value" && <label>Upgrade<select value={block.upgrade_id ?? ""} onChange={event => onChange({ ...block, upgrade_id: event.target.value })}>
             <option value="" disabled>Select an upgrade…</option>
             {available.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -122,7 +122,8 @@ export function StrategyBlockInspector({ block, lane, catalog, locked, isGoal = 
             const ids = block.upgrade_ids.includes(item.id) ? block.upgrade_ids.filter(id => id !== item.id) : [...block.upgrade_ids, item.id];
             onChange({ ...block, upgrade_ids: ids, weights: Object.fromEntries(ids.map(id => [id, block.weights?.[id] ?? 1])),
               level_caps: block.level_caps && Object.fromEntries(ids.filter(id => block.hold_until_capped || block.level_caps?.[id])
-                .map(id => [id, block.level_caps?.[id] ?? { base: 20 }])) });
+                .map(id => [id, block.level_caps?.[id] ?? { base: 20 }])),
+              stop_levels: block.stop_levels && Object.fromEntries(Object.entries(block.stop_levels).filter(([id]) => ids.includes(id))) });
           }}>{item.name}</button>)}</div>
           {!block.upgrade_ids.length && <p role="alert">Choose at least one upgrade.</p>}
           <label>Selection<select value={block.selection} onChange={event => { const selection = event.target.value as Pool["selection"]; onChange({ ...block, selection,

@@ -8,6 +8,7 @@ from typing import Any, Callable, Iterable, Mapping
 
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict
 
 import db
 import lab_catalog
@@ -381,8 +382,11 @@ def planner_snapshot(choice: AccountChoice | None, root: Path | None, service: S
 
 
 def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: StrategyService | None,
-                      limit: int) -> dict[str, Any]:
-    """Every Workshop level and price, and what the running strategy would buy next."""
+                      limit: int, draft: RouteBaseline | None = None) -> dict[str, Any]:
+    """Every Workshop level and price, and what the running strategy would buy next.
+
+    With a `draft`, what that strategy would buy instead. It is neither saved nor assigned.
+    """
     now = time.time()
     result: dict[str, Any] = {"observed_at": None, "wallet": None, "kept": None, "paused": False,
                               "upgrades": [], "next": None, "reason": None, "enhancements": None}
@@ -408,9 +412,13 @@ def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: 
         return {**result, "reason": "workshop_not_read"}
     route = service.assignment_store.read()
     assigned = route.assignments.get(choice.instance or "")
-    if assigned is None or assigned.account_id != choice.account_id or assigned.kind != "native":
+    if draft is not None:
+        effective = EffectiveRoute(route.revision, draft.workshop, draft.battle, draft.gems, draft.labs,
+                                   "draft", draft.rules, draft.cards, draft.tournament)
+    elif assigned is None or assigned.account_id != choice.account_id or assigned.kind != "native":
         return {**result, "reason": "no_library_strategy"}
-    effective = resolve_route(route, choice.instance or "", choice.account_id)
+    else:
+        effective = resolve_route(route, choice.instance or "", choice.account_id)
     export = ExportStore(choice.db_path, choice.account_id).projection()
     kept, paused = _lab_hold(choice, effective, _lab_plan(choice, effective, export, now), facts.wallet_coins)
     # The forecast is about the readings, however old: `observed_at` says when.
@@ -419,6 +427,11 @@ def workshop_snapshot(choice: AccountChoice | None, root: Path | None, service: 
     result.update(kept=kept, paused=paused,
                   next=workshop_preview.next_buys(effective, facts, levels, limit))
     return result
+
+
+class WorkshopDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    baseline: dict[str, Any]
 
 
 def register_account_planning_routes(app: FastAPI, *,
@@ -437,13 +450,26 @@ def register_account_planning_routes(app: FastAPI, *,
             raise HTTPException(409, "selected_account_changed")
         return result
 
-    @app.get("/api/account/workshop")
-    async def workshop(request: Request, limit: int = Query(default=300, ge=1, le=workshop_preview.MAX_BUYS)) -> dict[str, Any]:
+    async def forecast(request: Request, limit: int, draft: RouteBaseline | None = None) -> dict[str, Any]:
         choice = await run_in_threadpool(selected, request)
         try:
-            result = await run_in_threadpool(workshop_snapshot, choice, fleet_root(), strategy_service, limit)
+            result = await run_in_threadpool(workshop_snapshot, choice, fleet_root(), strategy_service, limit, draft)
         except RouteUnavailable as exc:
             raise HTTPException(503, str(exc)) from exc
         if await run_in_threadpool(selected, request) != choice:
             raise HTTPException(409, "selected_account_changed")
         return result
+
+    @app.get("/api/account/workshop")
+    async def workshop(request: Request, limit: int = Query(default=300, ge=1, le=workshop_preview.MAX_BUYS)) -> dict[str, Any]:
+        return await forecast(request, limit)
+
+    @app.post("/api/account/workshop/draft")
+    async def workshop_draft(request: Request, body: WorkshopDraft,
+                             limit: int = Query(default=300, ge=1, le=workshop_preview.MAX_BUYS)) -> dict[str, Any]:
+        """What a strategy that is not saved would buy next. Changes nothing."""
+        try:
+            draft = RouteBaseline.from_dict(body.baseline)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from None
+        return await forecast(request, limit, draft)

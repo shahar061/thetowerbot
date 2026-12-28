@@ -162,11 +162,12 @@ def apply_export(facts: RouteFacts, export: ExportWorkshop | None, db_path: Path
     ladders = workshop_levels.ladders()
     prices, evidence = dict(facts.prices), dict(facts.price_evidence)
     values, maxed = dict(facts.values), set(facts.maxed_ids)
+    levels: dict[str, int] = {}
     for uid, exported_level in export.levels.items():
         if uid in uncertain:
             continue
         ladder = ladders[uid]
-        level = min(exported_level + bought.get(uid, 0), ladder.max_level)
+        level = levels[uid] = min(exported_level + bought.get(uid, 0), ladder.max_level)
         if level > 0:
             # The ladder is the value before lab and card bonuses, so it can
             # only raise an older reading. Falling stats keep what was read.
@@ -196,7 +197,8 @@ def apply_export(facts: RouteFacts, export: ExportWorkshop | None, db_path: Path
             and (wallet is None or observed_at is None or export.exported_at > observed_at)):
         wallet, observed_at = export.coins, export.exported_at
     return replace(facts, prices=prices, price_evidence=evidence, values=values,
-                   maxed_ids=tuple(sorted(maxed)), wallet_coins=wallet, observed_at=observed_at)
+                   maxed_ids=tuple(sorted(maxed)), workshop_levels=levels,
+                   wallet_coins=wallet, observed_at=observed_at)
 
 
 def current_levels(export: ExportWorkshop, db_path: Path) -> dict[str, int]:

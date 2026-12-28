@@ -68,6 +68,7 @@ def _after(facts: RouteFacts, levels: dict[str, int], uid: str, price: int) -> R
     assert facts.wallet_coins is not None
     return replace(facts, prices=prices, price_evidence=evidence, values=values,
                    maxed_ids=tuple(sorted(maxed)), wallet_coins=facts.wallet_coins - price,
+                   workshop_levels={**facts.workshop_levels, uid: level},
                    purchases={**facts.purchases, uid: facts.purchases.get(uid, 0) + 1},
                    confirmed_purchases=counts, decision_sequence=facts.decision_sequence + 1)
 

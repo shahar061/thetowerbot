@@ -90,7 +90,7 @@ def validate_program(value: object, lane: str) -> tuple[dict[str, Any], ...]:
             elif kind == 'pool':
                 allowed |= {'upgrade_ids', 'selection', 'weights', 'discount_pct', 'reference_upgrade_id',
                             'max_purchases', 'count_scope', 'decay_pct', 'weight_floor',
-                            'targets', 'level_caps', 'price_cap', 'wallet_share_pct',
+                            'targets', 'level_caps', 'stop_levels', 'price_cap', 'wallet_share_pct',
                             'wallet_share_basis', 'cheaper_than_upgrade_ids', 'hold_until_capped', 'price_source',
                             'batch_size', 'max_price_premium_pct', 'observed_upgrade_ids',
                             'discovery_every_purchases'}
@@ -185,6 +185,12 @@ def validate_program(value: object, lane: str) -> tuple[dict[str, Any], ...]:
                         number(cap.get('step', 1), 'level cap step', 1, 1000)
                     elif 'step' in cap:
                         raise ValueError('level cap step requires per_level_of')
+                if 'stop_levels' in block:
+                    stops = block['stop_levels']
+                    if lane != 'workshop' or not isinstance(stops, dict) or set(stops) - set(ids):
+                        raise ValueError('stop levels must name upgrades of a Workshop pool')
+                    for stop in stops.values():
+                        number(stop, 'stop level', 1, 100000)
                 if 'hold_until_capped' in block:
                     if (lane != 'battle' or block['hold_until_capped'] is not True
                             or set(caps) != set(ids)
@@ -214,9 +220,9 @@ def validate_program(value: object, lane: str) -> tuple[dict[str, Any], ...]:
             elif kind == 'condition':
                 allowed |= {'field', 'op', 'value', 'relative', 'then', 'else', 'upgrade_id'}
                 field = block.get('field')
-                if field not in {'best_tier_1_wave', 'wave', 'wallet', 'upgrade_value', 'def_abs_coverage'}:
+                if field not in {'best_tier_1_wave', 'wave', 'wallet', 'upgrade_value', 'def_abs_coverage', 'battle_health_pct'}:
                     raise ValueError('unknown condition fact')
-                if lane == 'workshop' and field in {'wave', 'def_abs_coverage'}:
+                if lane == 'workshop' and field in {'wave', 'def_abs_coverage', 'battle_health_pct'}:
                     raise ValueError(f'{field} is only available in battle')
                 if field == 'upgrade_value':
                     if not isinstance(block.get('upgrade_id'), str) or upgrades.by_id(block['upgrade_id']) is None:
@@ -576,7 +582,7 @@ def swap_kill_bonus(program: tuple[dict[str, Any], ...]) -> tuple[dict[str, Any]
         if block['type'] == 'pool' and KILL_BONUS in block['upgrade_ids']:
             listed = PER_WAVE in block['upgrade_ids']
             block['upgrade_ids'] = _swap_ids(block['upgrade_ids'])
-            for key in ('weights', 'level_caps', 'targets'):
+            for key in ('weights', 'level_caps', 'targets', 'stop_levels'):
                 if key not in block:
                     continue
                 settings = dict(block[key])
@@ -870,6 +876,10 @@ def evaluate_program(route: Any, facts: Any, pending: Any, lane: str) -> Any:
                 return None
             remaining = damage * max(0.0, 1.0 - percent / 100.0)
             return math.inf if remaining <= 0 else absolute / remaining
+        if field == 'battle_health_pct':
+            # Unread health is no emergency, and must not hold up the other buys.
+            health, most = facts.battle_health, facts.battle_max_health
+            return 100.0 if health is None or not most or most <= 0 else health / most * 100
         return getattr(facts, field)
 
     def pool_candidates(block: Mapping[str, Any], identity: str, reference_price: int | None,
@@ -888,6 +898,14 @@ def evaluate_program(route: Any, facts: Any, pending: Any, lane: str) -> Any:
                                        if 'per_level_of' in cap else 0)
                 if count >= limit:
                     rejected.append(f'{identity}: {uid} level cap reached')
+                    continue
+            stop = block.get('stop_levels', {}).get(uid)
+            if stop is not None:
+                # level_caps count the bot's own buys. A stop is the level the
+                # game shows, so without that level nothing is bought past it.
+                level = facts.workshop_levels.get(uid)
+                if level is None or level >= stop:
+                    rejected.append(f'{identity}: {uid} ' + ('level unknown' if level is None else 'stop level reached'))
                     continue
             target = block.get('targets', {}).get(uid)
             if target is not None:
