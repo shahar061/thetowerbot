@@ -660,7 +660,9 @@ class TowerBot:
             self.tournament_visit = TournamentVisit(store, self._tournament_config(settings))
             self._tournament_scope = scope
         self.tournament_visit.config = self._tournament_config(settings)
-        self.tournament_visit.entering = settings.strategy.enter_tournaments
+        # A tournament is a run too: none starts after a stop or in the rest hours.
+        self.tournament_visit.entering = (settings.strategy.enter_tournaments
+            and self.run_clock.resting(settings.strategy.runs, time.time()) is None)
         self.tournament_visit.cards_ready = self.preset_walk.ready(
             settings.strategy.card_presets.wanted("tournament"))
         return self.tournament_visit
