@@ -61,7 +61,7 @@ export function relativeWaveLimit(relative: WaveRelative, best: number | null): 
 
 function conditionLabel(block: Extract<StrategyBlock, { type: "condition" }>, names: Map<string, string>): string {
   if (block.field === "upgrade_value") return `${names.get(block.upgrade_id ?? "") ?? block.upgrade_id} value`;
-  return ({ best_tier_1_wave: "best T1 wave", wave: "current wave", wallet: "balance", def_abs_coverage: "Def. Abs coverage" })[block.field];
+  return ({ best_tier_1_wave: "best T1 wave", wave: "current wave", wallet: "balance", def_abs_coverage: "Def. Abs coverage", battle_health_pct: "tower health %" })[block.field];
 }
 export function blockTitle(block: StrategyBlock, names: Map<string, string>): string {
   if (block.label) return block.label;
