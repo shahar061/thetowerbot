@@ -244,6 +244,8 @@ class ControlPatch(BaseModel):
     tap_delay: float | None = None
     target_speed: float | None = None
     auto_pick_perks: StrictBool | None = None
+    enter_tournaments: StrictBool | None = None
+    card_presets: dict[str, Any] | None = None
     actions: list[dict[str, Any]] | None = None
     autopilot: dict[str, Any] | None = None
     tournament: dict[str, Any] | None = None
@@ -939,6 +941,7 @@ def create_app(
         runtime_capabilities.append("advisor")
         runtime_capabilities.append("gem_collector")
         runtime_capabilities.append("run_plan")
+        runtime_capabilities.append("card_presets")
         if strategy_service is not None:
             runtime_capabilities.append("strategy_studio")
         if fleet is not None:

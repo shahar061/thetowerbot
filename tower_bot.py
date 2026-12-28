@@ -22,6 +22,7 @@ from dataclasses import replace
 from contextlib import nullcontext
 
 from account_collection import StatsCollection, at_home
+from card_presets import PresetWalk
 from cards_intro import CardsIntro, popup_visible as cards_popup_visible
 import battle_menu
 import battle_upgrade_info
@@ -140,9 +141,11 @@ LAB_ACTION_BACKOFF_SECONDS = 900.
 LAB_DIRECT_CHECK_SECONDS = 300.
 GAME_CHECK_INTERVAL_S = 30.
 AD_BLOCK_STALE_S = 300.
+# Quiet main menu scans that may pass before a due tournament is given up.
+TOURNAMENT_LOOKS = 12
 # Walks a visible gem tile may cancel once they hold it for AD_BLOCK_STALE_S.
 _AD_CANCELLABLE_WALKS = ("collection", "visit", "claim", "milestones_claim",
-                         "cards_intro", "battle_menu", "perks")
+                         "cards_intro", "preset_walk", "battle_menu", "perks")
 # A lab the picker failed to find this many times in a row is skipped this long.
 LAB_PICKER_SKIP_SECONDS = 1800.
 LAB_PICKER_FAILURES_TO_SKIP = 2
@@ -241,6 +244,9 @@ class TowerBot:
         # It is offered from the main menu whenever the Cards tab carries its
         # green "new" arrow - see _offer_cards_intro.
         self.cards_intro = CardsIntro()
+        self.preset_walk = PresetWalk()
+        # Menu scans spent looking for a due tournament since the last battle.
+        self._tournament_looks = 0
         self.device = device
         self.supervisor = supervisor
         self.progress = progress
@@ -514,7 +520,7 @@ class TowerBot:
         if runtime is None:
             return False
         peers = (self.collection.active or self.visit.active or self.claim.active
-                 or self.milestones_claim.active or self.cards_intro.active
+                 or self.milestones_claim.active or self.cards_intro.active or self.preset_walk.active
                  or self.battle_menu.active or self.shopping.visit_in_progress
                  or self.lab_visit is not None and self.lab_visit.active)
         owned = runtime.advance(boxes, opportunity=opportunity and not peers)
@@ -654,7 +660,49 @@ class TowerBot:
             self.tournament_visit = TournamentVisit(store, self._tournament_config(settings))
             self._tournament_scope = scope
         self.tournament_visit.config = self._tournament_config(settings)
+        self.tournament_visit.entering = settings.strategy.enter_tournaments
+        self.tournament_visit.cards_ready = self.preset_walk.ready(
+            settings.strategy.card_presets.wanted("tournament"))
         return self.tournament_visit
+
+    def _tournament_next(self, now: float) -> bool:
+        """Whether the next battle should be the tournament. Gives up after a
+        while on a menu that does not offer it, so farming always goes on."""
+        return (self.tournament_visit is not None and self.tournament_visit.due(now)
+                and not self.shopping.reconciliation_pending
+                and self._tournament_looks < TOURNAMENT_LOOKS)
+
+    def _next_run_kind(self, now: float) -> str:
+        if self._tournament_next(now):
+            return "tournament"
+        push = self.push_runs.state
+        return push.kind if push.phase in ("selecting", "targeting", "ready") else "farm"
+
+    def _offer_preset(self, settings: Live, now: float) -> bool:
+        """Arm the card preset switch the next battle needs, from the main menu."""
+        wanted = settings.strategy.card_presets.wanted(self._next_run_kind(now))
+        if (wanted is None or self._any_walk_active() or self.shopping.reconciliation_pending
+                or not self._fresh_battle()):
+            return False
+        return self.preset_walk.request(wanted)
+
+    def _fresh_battle(self) -> bool:
+        """False on RESUME BATTLE: that run keeps the cards it started with."""
+        battle = config.NAV_BUTTONS["MAIN_MENU"][0][1]
+        return vision.locate_template(self.screen, self.templates.get(battle), .8) is not None
+
+    def _battle_waits(self, settings: Live, now: float) -> bool:
+        """Hold BATTLE while a due tournament or the right cards are still coming."""
+        if not self._fresh_battle():
+            return False
+        if self._tournament_next(now):
+            self._tournament_looks += 1
+            if self._tournament_looks < TOURNAMENT_LOOKS:
+                return True
+            logger.warning("A tournament is due but the menu does not offer it; farming goes on")
+            self._tournament_status = {**self._tournament_status, "reason": "not_offered"}
+        return (not self.shopping.reconciliation_pending and not self.preset_walk.ready(
+            settings.strategy.card_presets.wanted(self._next_run_kind(now))))
 
     def _advance_tournament(self, settings: Live, reads: Any, reading: Any) -> tuple[bool, Any]:
         from tournament_screen import scan
@@ -701,6 +749,8 @@ class TowerBot:
             else:
                 clicked = False
         self._tournament_status = visit.snapshot()
+        if self._tournament_looks >= TOURNAMENT_LOOKS and self._tournament_status["reason"] is None:
+            self._tournament_status["reason"] = "not_offered"
         result = visit.take_result()
         if result is not None:
             ended = self.runs.transition(screens.ScreenState.GAME_OVER, time.monotonic())
@@ -739,6 +789,8 @@ class TowerBot:
         )
 
     def _start_run(self, event: events.RunStarted, settings: Live) -> events.RunStarted:
+        self.preset_walk.forget()
+        self._tournament_looks = 0
         if self.tournament_visit is not None and self.tournament_visit.in_run:
             attempt = self.tournament_visit.store.pending()
             self.tournament_visit.store.bind_run(event.run_id)
@@ -1608,7 +1660,7 @@ class TowerBot:
     def _any_walk_active(self) -> bool:
         return (self.collection.active or self.visit.active
                 or self.claim.active or self.milestones_claim.active
-                or self.cards_intro.active
+                or self.cards_intro.active or self.preset_walk.active
                 or (self.tournament_visit is not None and self.tournament_visit.owns_navigation)
                 or (getattr(self, "card_runtime", None) is not None and self.card_runtime.active)
                 or (self.lab_visit is not None and self.lab_visit.active)
@@ -1810,7 +1862,7 @@ class TowerBot:
     def _cancel_walks(self, reason: str, detail: str) -> None:
         """End whichever walk is armed. Each cancel is idempotent."""
         for walk in (self.collection, self.visit, self.claim,
-                     self.milestones_claim, self.cards_intro, self.battle_menu,
+                     self.milestones_claim, self.cards_intro, self.preset_walk, self.battle_menu,
                      self.in_game_ad, self.perks):
             walk.cancel(reason, detail)
         if self.lab_visit is not None:
@@ -3027,7 +3079,7 @@ class TowerBot:
         screen_readings = self.account_state.screen_readings if self.account_state is not None else self._screen_readings
         walking_before = (self.collection.active or self.visit.active
                           or self.claim.active or self.milestones_claim.active
-                          or self.cards_intro.active
+                          or self.cards_intro.active or self.preset_walk.active
                        or (self.card_runtime is not None and self.card_runtime.active))
         # Spec P1: on a battle frame whose upgrade panel is readable, no
         # account panel, missions page or milestones screen is up - they are
@@ -3107,7 +3159,7 @@ class TowerBot:
                 and not self.shopping.active and not self.shopping.reconciliation_pending
                 and not self.collection.active and not self.visit.active
                 and not self.claim.active and not self.milestones_claim.active
-                and not self.cards_intro.active
+                and not self.cards_intro.active and not self.preset_walk.active
                 and at_home(state.value, screen_readings.current_evidence())
                 and self.reroll_progress.stats_due()):
             if self.collection.request():
@@ -3131,6 +3183,9 @@ class TowerBot:
                 'paused', 'The bot was paused mid-claim; it was not resumed.')
         if self.cards_intro.active and settings.paused:
             self.cards_intro.cancel(
+                'paused', 'The bot was paused mid-visit; it was not resumed.')
+        if self.preset_walk.active and settings.paused:
+            self.preset_walk.cancel(
                 'paused', 'The bot was paused mid-visit; it was not resumed.')
         if self.battle_menu.active and settings.paused:
             self.battle_menu.cancel(
@@ -3156,7 +3211,7 @@ class TowerBot:
         # answer and "nothing is walking" is another's.
         walking_now = (self.collection.active or self.visit.active
                        or self.claim.active or self.milestones_claim.active
-                       or self.cards_intro.active
+                       or self.cards_intro.active or self.preset_walk.active
                        or (self.card_runtime is not None and self.card_runtime.active))
         # Cancelling a mail walk while paused can leave a full-screen Inbox
         # whose lifecycle state is UNKNOWN. Its current semantic footer is
@@ -3221,7 +3276,7 @@ class TowerBot:
         if not deadlocked and (
                 panel or missions_page or milestones_page or self.collection.active
                 or self.visit.active or self.claim.active
-                or self.milestones_claim.active or self.cards_intro.active
+                or self.milestones_claim.active or self.cards_intro.active or self.preset_walk.active
                           or (self.card_runtime is not None and self.card_runtime.active)):
             self.controls.drain()
             self.wallet = None
@@ -3243,6 +3298,9 @@ class TowerBot:
             elif self.milestones_claim.active:
                 reason, detail = ('milestones_claim_transaction',
                                   'A Milestones claim walk holds actions')
+            elif self.preset_walk.active:
+                reason, detail = ('card_preset_transaction',
+                                  'Switching the card preset holds actions')
             elif self.cards_intro.active:
                 reason, detail = ('cards_intro_transaction',
                                   'The first Cards visit holds actions')
@@ -3277,6 +3335,12 @@ class TowerBot:
                     screen=self.screen, device=self.device, templates=self.templates,
                     readings=screen_readings, milestones=self.milestones, bus=self.bus,
                     state=state.value, tuning=settings.strategy,
+                )
+            elif self.preset_walk.active:
+                walking = 'card_preset'
+                action = self.preset_walk.advance(
+                    screen=self.screen, device=self.device, templates=self.templates,
+                    readings=screen_readings, state=state.value, tuning=settings.strategy,
                 )
             elif self.cards_intro.active:
                 walking = 'cards_intro'
@@ -3720,7 +3784,9 @@ class TowerBot:
             initial_workshop = (self.reroll_progress is not None
                                 and self.reroll_progress.initial_workshop_due()
                                 and self._menu_tab_unlocked("workshop"))
-            if (self._notifications.verification_due(time.time())
+            if settings.strategy.auto_navigate and self._offer_preset(settings, time.time()):
+                logger.info("Switching the card preset before the next battle.")
+            elif (self._notifications.verification_due(time.time())
                     and not self.collection.active and not self.claim.active
                     and not self.milestones_claim.active and self.visit.request()):
                 self._notifications.note_verification_visit(time.time())
@@ -3788,10 +3854,14 @@ class TowerBot:
             and not self.run_cap_reached(max_runs, settings.strategy)
             and not visiting and not self.shopping.visit_in_progress
             and not self.claim.active and not self.milestones_claim.active
-            and not self.cards_intro.active
+            and not self.cards_intro.active and not self.preset_walk.active
             and not (self.card_runtime is not None and self.card_runtime.active)
             and not (self.lab_visit is not None and self.lab_visit.active)
         )
+        if (navigation_clear and state is screens.ScreenState.MAIN_MENU
+                and reading.state is screens.ScreenState.MAIN_MENU
+                and self._battle_waits(settings, time.time())):
+            navigation_clear = False
         tier_selecting = False
         nav_tapped = False
         if navigation_clear:
@@ -3840,6 +3910,8 @@ class TowerBot:
                     go_home=(self.push_runs.needs_home or resting is not None
                              or (farm_tier is not None and self._ladder_tier not in (None, farm_tier))
                              or (self.tournament_visit is not None and self.tournament_visit.due(time.time()))
+                             or not self.preset_walk.ready(
+                                 settings.strategy.card_presets.wanted(self._next_run_kind(time.time())))
                              or (self.shopping.due(shopping_policy, self.runs.completed)
                               and (self.plan_coordinator is None
                                    or self.plan_coordinator.initial_workshop_due()

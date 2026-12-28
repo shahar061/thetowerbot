@@ -21,6 +21,9 @@ class TournamentVisit:
     def __init__(self, store: TournamentStore, config: TournamentConfig) -> None:
         self.store, self.config = store, config
         self.reason: str | None = None
+        # Set each scan: whether to enter at all, and whether the cards are right.
+        self.entering = True
+        self.cards_ready = True
         self._opened = False
         self._result: TournamentStats | None = None
         self._ok_tapped = False
@@ -45,7 +48,7 @@ class TournamentVisit:
 
     def due(self, now: float) -> bool:
         window = event_window(now)
-        return self.config.enabled and window is not None and not self.store.deferred(window, now) and not self.store.seen(window)
+        return self.entering and self.config.enabled and window is not None and not self.store.deferred(window, now) and not self.store.seen(window)
 
     def snapshot(self) -> dict[str, Any]:
         return {**self.store.snapshot(), 'reason': self.reason}
@@ -178,6 +181,17 @@ class TournamentVisit:
                 self.reason = 'no_free_entry'
             elif page.join_time_left_s is None or page.join_time_left_s <= 0 or not page.entry_is_ticket or page.battle is None:
                 self.reason = 'entry_unverified'
+            elif not self.entering:
+                self.reason = 'switched_off'
+            elif not self.cards_ready:
+                # A Free Ticket lands here directly. The cards come first, so
+                # go back for them; nothing is deferred.
+                self.reason = 'switching_cards'
+                if page.return_to_game and not self._return_tapped:
+                    self._return_tapped = True
+                    device.click(*page.return_to_game.point)
+                    return True
+                return False
             else:
                 self._ok_tapped = self._return_tapped = False
                 self._entry_retries, self._entry_tap_at = 0, now
@@ -202,7 +216,7 @@ class TournamentVisit:
             self.reason = 'reconciling_entry'
             device.click(*reading.menu.point)
             return True
-        if reading.menu is not None and attempt is None and self.due(now):
+        if reading.menu is not None and attempt is None and self.cards_ready and self.due(now):
             self._opened = True
             device.click(*reading.menu.point)
             return True

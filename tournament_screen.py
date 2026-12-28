@@ -109,6 +109,13 @@ def _visual(frame: Image, name: str, rect: Rect) -> ControlTarget | None:
     return ControlTarget(name, (x+w//2,y+h//2), 'located', score, (x,y,w,h))
 
 
+def _cup_above(frame: Image, button: Rect) -> bool:
+    area = frame[button.y-190:button.y-10, 40:210]
+    hue, saturation, value = cv2.split(cv2.cvtColor(area, cv2.COLOR_BGR2HSV))
+    gold = (saturation > 60) & (value > 170) & (hue >= 18) & (hue <= 30)
+    return int(gold.sum()) > 2000
+
+
 def _league(boxes: tuple[TextBox, ...]) -> str | None:
     found = [m.group(1).title() for b in boxes
              if (m := re.fullmatch(r'(Copper|Silver|Gold|Platinum|Champion|Legend|Mythic)\s*League', b.text, re.I))]
@@ -190,7 +197,10 @@ def scan(frame: Image, boxes: tuple[TextBox, ...]) -> TournamentReading:
             _value(boxes,r'Tournament\s*ID:\s*(\S+)'),
             _control(battle,'tournament_battle') if token and battle and battle.rect.y > 1850 else None,
             _control(_one(boxes,'Tap To Return To Game'),'tournament_return'), token is not None))
+    # The free-gem tile above the cup comes and goes, and moves the whole
+    # column by 160 pixels. Only the cup itself tells which OPEN this is.
     opened = _one(boxes,'OPEN')
-    if opened and opened.rect.x < 250 and 470 < opened.rect.y < 640 and _one(boxes,'THE TOWER'):
+    if (opened and opened.rect.x < 250 and 330 < opened.rect.y < 640 and _one(boxes,'THE TOWER')
+            and _cup_above(frame, opened.rect)):
         return TournamentReading(menu=_control(opened,'tournament_open'))
     return TournamentReading()
