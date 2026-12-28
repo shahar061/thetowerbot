@@ -452,7 +452,7 @@
     {
       "index": 86,
       "name": "First Trade-off Choice",
-      "id": null
+      "id": "labs.first-trade-off-choice"
     },
     {
       "index": 87,
@@ -472,7 +472,7 @@
     {
       "index": 90,
       "name": "Missile Amplifier",
-      "id": null
+      "id": "labs.missle-amplifier"
     },
     {
       "index": 91,
@@ -517,7 +517,7 @@
     {
       "index": 99,
       "name": "Black Hole ignore Protector",
-      "id": null
+      "id": "labs.black-hole-ignore-protector"
     },
     {
       "index": 100,
@@ -697,22 +697,22 @@
     {
       "index": 135,
       "name": "Cannon Stats",
-      "id": null
+      "id": "labs.cannon-stats"
     },
     {
       "index": 136,
       "name": "Armor Stats",
-      "id": null
+      "id": "labs.armor-stats"
     },
     {
       "index": 137,
       "name": "Generator Stats",
-      "id": null
+      "id": "labs.generator-stats"
     },
     {
       "index": 138,
       "name": "Core Stats",
-      "id": null
+      "id": "labs.core-stats"
     },
     {
       "index": 139,
@@ -762,7 +762,7 @@
     {
       "index": 148,
       "name": "Reroll Daily Mission",
-      "id": null
+      "id": "labs.reroll-daily-missions"
     },
     {
       "index": 149,
@@ -792,12 +792,12 @@
     {
       "index": 154,
       "name": "Enhancement Attack - Coin Discount",
-      "id": null
+      "id": "labs.enhancement-attack-coin-discount"
     },
     {
       "index": 155,
       "name": "Enhancement Defense - Coin Discount",
-      "id": null
+      "id": "labs.enhancement-defense-coin-discount"
     },
     {
       "index": 156,
@@ -817,162 +817,162 @@
     {
       "index": 159,
       "name": "Lightning Amplifier - Scatter",
-      "id": null
+      "id": "labs.lightning-amplifier"
     },
     {
       "index": 160,
       "name": "Damage Mastery",
-      "id": null
+      "id": "labs.damage-mastery"
     },
     {
       "index": 161,
       "name": "Attack Speed Mastery",
-      "id": null
+      "id": "labs.attack-speed-mastery"
     },
     {
       "index": 162,
       "name": "Health Mastery",
-      "id": null
+      "id": "labs.health-mastery"
     },
     {
       "index": 163,
       "name": "Health Regen Mastery",
-      "id": null
+      "id": "labs.health-regen-mastery"
     },
     {
       "index": 164,
       "name": "Range Mastery",
-      "id": null
+      "id": "labs.range-mastery"
     },
     {
       "index": 165,
       "name": "Cash Mastery",
-      "id": null
+      "id": "labs.cash-mastery"
     },
     {
       "index": 166,
       "name": "Coins Mastery",
-      "id": null
+      "id": "labs.coins-mastery"
     },
     {
       "index": 167,
       "name": "Slow Aura Mastery",
-      "id": null
+      "id": "labs.slow-aura-mastery"
     },
     {
       "index": 168,
       "name": "Critical Chance Mastery",
-      "id": null
+      "id": "labs.critical-chance-mastery"
     },
     {
       "index": 169,
       "name": "Enemy Balance Mastery",
-      "id": null
+      "id": "labs.enemy-balance-mastery"
     },
     {
       "index": 170,
       "name": "Extra Defense Mastery",
-      "id": null
+      "id": "labs.extra-defense-mastery"
     },
     {
       "index": 171,
       "name": "Fortress Mastery",
-      "id": null
+      "id": "labs.fortress-mastery"
     },
     {
       "index": 172,
       "name": "Free Upgrades Mastery",
-      "id": null
+      "id": "labs.free-upgrades-mastery"
     },
     {
       "index": 173,
       "name": "Extra Orb Mastery",
-      "id": null
+      "id": "labs.extra-orb-mastery"
     },
     {
       "index": 174,
       "name": "Plasma Cannon Mastery",
-      "id": null
+      "id": "labs.plasma-cannon-mastery"
     },
     {
       "index": 175,
       "name": "Critical Coin Mastery",
-      "id": null
+      "id": "labs.critical-coin-mastery"
     },
     {
       "index": 176,
       "name": "Wave Skip Mastery",
-      "id": null
+      "id": "labs.wave-skip-mastery"
     },
     {
       "index": 177,
       "name": "Intro Sprint Mastery",
-      "id": null
+      "id": "labs.intro-sprint-mastery"
     },
     {
       "index": 178,
       "name": "Land Mine Stun Mastery",
-      "id": null
+      "id": "labs.land-mine-stun-mastery"
     },
     {
       "index": 179,
       "name": "Recovery Package Mastery",
-      "id": null
+      "id": "labs.recovery-package-mastery"
     },
     {
       "index": 180,
       "name": "Death Ray Mastery",
-      "id": null
+      "id": "labs.death-ray-mastery"
     },
     {
       "index": 181,
       "name": "Energy Net Mastery",
-      "id": null
+      "id": "labs.energy-net-mastery"
     },
     {
       "index": 182,
       "name": "Super Tower Mastery",
-      "id": null
+      "id": "labs.super-tower-mastery"
     },
     {
       "index": 183,
       "name": "Second Wind Mastery",
-      "id": null
+      "id": "labs.second-wind-mastery"
     },
     {
       "index": 184,
       "name": "Demon Mode Mastery",
-      "id": null
+      "id": "labs.demon-mode-mastery"
     },
     {
       "index": 185,
       "name": "Energy Shield Mastery",
-      "id": null
+      "id": "labs.energy-shield-mastery"
     },
     {
       "index": 186,
       "name": "Wave Accelerator Mastery",
-      "id": null
+      "id": "labs.wave-accelerator-mastery"
     },
     {
       "index": 187,
       "name": "Berserker Mastery",
-      "id": null
+      "id": "labs.berserker-mastery"
     },
     {
       "index": 188,
       "name": "Ultimate Crit Mastery",
-      "id": null
+      "id": "labs.ultimate-crit-mastery"
     },
     {
       "index": 189,
       "name": "Nuke Mastery",
-      "id": null
+      "id": "labs.nuke-mastery"
     },
     {
       "index": 190,
       "name": "Death Wave Cells Bonus",
-      "id": null
+      "id": "labs.death-wave-cell-bonus"
     },
     {
       "index": 191,
@@ -1022,102 +1022,102 @@
     {
       "index": 200,
       "name": "Area of Effect Mastery",
-      "id": null
+      "id": "labs.area-of-effect-mastery"
     },
     {
       "index": 201,
       "name": "Knockback Resistance",
-      "id": null
+      "id": "labs.knockback-resistance"
     },
     {
       "index": 202,
       "name": "Thorns Resistance",
-      "id": null
+      "id": "labs.thorns-resistance"
     },
     {
       "index": 203,
       "name": "Orb Resistance",
-      "id": null
+      "id": "labs.orb-resistance"
     },
     {
       "index": 204,
       "name": "Plasma Cannon Resistance",
-      "id": null
+      "id": "labs.plasma-cannon-resistance"
     },
     {
       "index": 205,
       "name": "Death Ray Resistance",
-      "id": null
+      "id": "labs.death-ray-resistance"
     },
     {
       "index": 206,
       "name": "Ultimate Weapon Durations",
-      "id": null
+      "id": "labs.ultimate-weapon-durations"
     },
     {
       "index": 207,
       "name": "Death Defy Down",
-      "id": null
+      "id": "labs.death-defy-down"
     },
     {
       "index": 208,
       "name": "Energy Shields Down",
-      "id": null
+      "id": "labs.energy-shields-down"
     },
     {
       "index": 209,
       "name": "Enemy Level Skip Reduction",
-      "id": null
+      "id": "labs.enemy-level-skip-reduction"
     },
     {
       "index": 210,
       "name": "Fast's Ultimate",
-      "id": null
+      "id": "labs.fasts-ultimate"
     },
     {
       "index": 211,
       "name": "Ranged Ultimate",
-      "id": null
+      "id": "labs.ranged-ultimate"
     },
     {
       "index": 212,
       "name": "Boss's Ultimate",
-      "id": null
+      "id": "labs.bosss-ultimate"
     },
     {
       "index": 213,
       "name": "Basic's Ultimate",
-      "id": null
+      "id": "labs.basics-ultimate"
     },
     {
       "index": 214,
       "name": "Tank's Ultimate",
-      "id": null
+      "id": "labs.tanks-ultimate"
     },
     {
       "index": 215,
       "name": "Protector's Ultimate",
-      "id": null
+      "id": "labs.protectors-ultimate"
     },
     {
       "index": 216,
       "name": "Armored Enemies",
-      "id": null
+      "id": "labs.armored-enemies"
     },
     {
       "index": 217,
       "name": "Enemy Speed",
-      "id": null
+      "id": "labs.enemy-speed"
     },
     {
       "index": 218,
       "name": "More Enemies",
-      "id": null
+      "id": "labs.more-enemies"
     },
     {
       "index": 219,
       "name": "Enemy Attack Speed",
-      "id": null
+      "id": "labs.enemy-attack-speed"
     },
     {
       "index": 220,
@@ -1157,112 +1157,112 @@
     {
       "index": 227,
       "name": "Enhancement Utility - Coin Discount",
-      "id": null
+      "id": "labs.enhancement-utility-coin-discount"
     },
     {
       "index": 228,
       "name": "Bot Bot - Cooldown",
-      "id": null
+      "id": "labs.bot-bot-cooldown"
     },
     {
       "index": 229,
       "name": "Bot Bot - Duration",
-      "id": null
+      "id": "labs.bot-bot-duration"
     },
     {
       "index": 230,
       "name": "Assist Module Substats - Cannon",
-      "id": null
+      "id": "labs.assist-module-substats-cannon"
     },
     {
       "index": 231,
       "name": "Assist Module Substats - Armor",
-      "id": null
+      "id": "labs.assist-module-substats-armor"
     },
     {
       "index": 232,
       "name": "Assist Module Substats - Generator",
-      "id": null
+      "id": "labs.assist-module-substats-generator"
     },
     {
       "index": 233,
       "name": "Assist Module Substats - Core",
-      "id": null
+      "id": "labs.assist-module-substats-core"
     },
     {
       "index": 234,
       "name": "Assist Module Bonus - Cannon",
-      "id": null
+      "id": "labs.assist-module-bonus-cannon"
     },
     {
       "index": 235,
       "name": "Assist Module Bonus - Armor",
-      "id": null
+      "id": "labs.assist-module-bonus-armor"
     },
     {
       "index": 236,
       "name": "Assist Module Bonus - Generator",
-      "id": null
+      "id": "labs.assist-module-bonus-generator"
     },
     {
       "index": 237,
       "name": "Assist Module Bonus - Core",
-      "id": null
+      "id": "labs.assist-module-bonus-core"
     },
     {
       "index": 238,
       "name": "Dissonant Echo - Utility",
-      "id": null
+      "id": "labs.dissonant-echo-utility"
     },
     {
       "index": 239,
       "name": "Dissonant Echo - Attack",
-      "id": null
+      "id": "labs.dissonant-echo-attack"
     },
     {
       "index": 240,
       "name": "Dissonant Echo - Defense",
-      "id": null
+      "id": "labs.dissonant-echo-defense"
     },
     {
       "index": 241,
       "name": "Dissonant Echo - Ultimate Weapons",
-      "id": null
+      "id": "labs.dissonant-echo-ultimate-weapons"
     },
     {
       "index": 242,
       "name": "Overcharge Enemy Health",
-      "id": null
+      "id": "labs.overcharge-enemy-health"
     },
     {
       "index": 243,
       "name": "Overcharge Enemy Damage",
-      "id": null
+      "id": "labs.overcharge-enemy-damage"
     },
     {
       "index": 244,
       "name": "Commander Enemy Health",
-      "id": null
+      "id": "labs.commander-enemy-health"
     },
     {
       "index": 245,
       "name": "Saboteur Enemy Health",
-      "id": null
+      "id": "labs.saboteur-enemy-health"
     },
     {
       "index": 246,
       "name": "Overcharge Exponent Reducer",
-      "id": null
+      "id": "labs.overcharge-exponent-reducer"
     },
     {
       "index": 247,
       "name": "Commander Radius",
-      "id": null
+      "id": "labs.commander-radius"
     },
     {
       "index": 248,
       "name": "Saboteur Attack Speed",
-      "id": null
+      "id": "labs.saboteur-attack-speed"
     },
     {
       "index": 249,
@@ -1277,32 +1277,32 @@
     {
       "index": 251,
       "name": "Cells Mastery",
-      "id": null
+      "id": "labs.cells-mastery"
     },
     {
       "index": 252,
       "name": "Global Presets",
-      "id": null
+      "id": "labs.global-presets"
     },
     {
       "index": 253,
       "name": "Primary Module Bonus - Cannon",
-      "id": null
+      "id": "labs.primary-module-bonus-cannon"
     },
     {
       "index": 254,
       "name": "Primary Module Bonus - Armor",
-      "id": null
+      "id": "labs.primary-module-bonus-armor"
     },
     {
       "index": 255,
       "name": "Primary Module Bonus - Generator",
-      "id": null
+      "id": "labs.primary-module-bonus-generator"
     },
     {
       "index": 256,
       "name": "Primary Module Bonus - Core",
-      "id": null
+      "id": "labs.primary-module-bonus-core"
     },
     {
       "index": 257,

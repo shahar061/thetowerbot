@@ -91,13 +91,13 @@ def test_an_abbreviated_price_matches_its_catalog_price() -> None:
 
 def test_a_lab_without_catalog_prices_needs_review_before_it_is_rehearsed(tmp_path: Path) -> None:
     rollout = LabStarterRollout(tmp_path)
-    rollout.note_start_dry_run(2, "Air_1", "acct-a", "labs.ban-perks", 1, 5000, 60., 1000.)
+    rollout.note_start_dry_run(2, "Air_1", "acct-a", "labs.super-tower-bonus", 1, 5000, 60., 1000.)
     state = rollout.state()
-    assert state.lab("labs.ban-perks").status == "needs_review"
-    assert starter_gate(state, 2, "labs.ban-perks", "Air_1", "acct-a").mode == "blocked"
-    assert "labs.ban-perks" in state.blocked_labs()
-    rollout.accept_lab("labs.ban-perks")
-    assert rollout.state().lab("labs.ban-perks").status == "rehearsed"
+    assert state.lab("labs.super-tower-bonus").status == "needs_review"
+    assert starter_gate(state, 2, "labs.super-tower-bonus", "Air_1", "acct-a").mode == "blocked"
+    assert "labs.super-tower-bonus" in state.blocked_labs()
+    rollout.accept_lab("labs.super-tower-bonus")
+    assert rollout.state().lab("labs.super-tower-bonus").status == "rehearsed"
 
 
 def test_three_spaced_misses_make_a_lab_unfindable_and_reset_clears_it(tmp_path: Path) -> None:
