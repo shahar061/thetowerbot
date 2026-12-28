@@ -28,6 +28,8 @@ PROMOTION_REHEARSALS = 2
 MAX_DRY_RUNS_PER_PAIR = 5
 MISSES_TO_UNFINDABLE = 3
 MISS_SPACING_SECONDS = 120.
+# A search can fail for a reason that passes, such as a page misread. Try again after this.
+UNFINDABLE_SECONDS = 3 * 86400.
 OUTCOMES = ("bought", "not_charged")
 LAB_STATUSES = ("rehearsed", "needs_review", "unfindable", "missing")
 
@@ -143,6 +145,11 @@ class RehearsedLab:
     misses: tuple[float, ...] = ()
     evidence: tuple[str, ...] = ()
 
+    def unfindable(self, now: float | None = None) -> bool:
+        """Not found in the picker, and not yet time to look again. Without a time, never time."""
+        return self.status == "unfindable" and (
+            now is None or not self.misses or now - self.misses[-1] < UNFINDABLE_SECONDS)
+
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "misses": list(self.misses), "evidence": list(self.evidence)}
 
@@ -181,10 +188,10 @@ class StarterState:
     def lab(self, lab_id: str) -> RehearsedLab | None:
         return self.labs.get(lab_id)
 
-    def blocked_labs(self) -> frozenset[str]:
+    def blocked_labs(self, now: float | None = None) -> frozenset[str]:
         """Labs the planner must skip: not found in the picker, or awaiting price review."""
         return frozenset(lab_id for lab_id, lab in self.labs.items()
-                         if lab.status in ("unfindable", "needs_review"))
+                         if lab.status == "needs_review" or lab.unfindable(now))
 
 
 @dataclass(frozen=True)
@@ -220,14 +227,14 @@ def _blocked(reason: str) -> StarterGate:
 
 
 def starter_gate(state: StarterState | None, slot: int, lab_id: str, worker: str | None,
-                 account_id: str | None, *, direct_start: bool = False) -> StarterGate:
+                 account_id: str | None, *, direct_start: bool = False, now: float | None = None) -> StarterGate:
     if (slot, lab_id) == LEGACY:
         return StarterGate("start", "", "legacy_fixture_regression")
     if direct_start:
         if not worker or not account_id:
             return _blocked("worker/account scope unavailable")
         lab = state.lab(lab_id) if state is not None else None
-        if lab is not None and lab.status == "unfindable":
+        if lab is not None and lab.unfindable(now):
             return _blocked(f"{_name(lab_id)} not found in picker")
         if lab is not None and lab.status == "needs_review":
             return _blocked(f"{_name(lab_id)} price needs review")
@@ -235,7 +242,7 @@ def starter_gate(state: StarterState | None, slot: int, lab_id: str, worker: str
     if state is None:
         return _blocked("no fleet lab starter record")
     lab = state.lab(lab_id)
-    if lab is not None and lab.status == "unfindable":
+    if lab is not None and lab.unfindable(now):
         return _blocked(f"{_name(lab_id)} not found in picker")
     if lab is not None and lab.status == "needs_review":
         return _blocked(f"{_name(lab_id)} price needs review")
@@ -357,12 +364,13 @@ class LabStarterRollout:
         """The picker search ended without the lab. Spaced misses make it unfindable."""
         def change(state: StarterState) -> StarterState:
             current = state.lab(lab_id)
-            if current is not None and current.status in ("rehearsed", "needs_review", "unfindable"):
+            if current is not None and (current.status in ("rehearsed", "needs_review") or current.unfindable(at)):
                 return state
             misses = current.misses if current is not None else ()
             if misses and at - misses[-1] < MISS_SPACING_SECONDS:
                 return state
             misses = (*misses, float(at))
+            misses = misses[-MISSES_TO_UNFINDABLE:]
             status = "unfindable" if len(misses) >= MISSES_TO_UNFINDABLE else "missing"
             kept = ((*current.evidence, *evidence) if current else tuple(evidence))[-MAX_EVIDENCE:]
             return self._with_lab(state, lab_id, RehearsedLab(status, worker, account_id,

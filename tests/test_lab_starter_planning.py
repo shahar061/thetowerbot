@@ -8,7 +8,7 @@ from typing import Any
 import lab_catalog
 from fleet.resource_blocks import LabFacts, choose_lab_action, evaluate_lab_plan, research_automated
 from lab_runtime import LabJobRecord, LabRuntimeSnapshot, LabScope
-from lab_starter_rollout import LabStarterRollout
+from lab_starter_rollout import UNFINDABLE_SECONDS, LabStarterRollout
 from tests.test_lab_list_eval import Route as _ListRoute, facts as _list_facts
 
 ATTACK = "labs.attack-speed"
@@ -84,6 +84,9 @@ def test_an_unfindable_lab_is_skipped_for_the_next_one(tmp_path: Path) -> None:
     facts = replace(list_facts(), worker="Air_1")
     first = evaluate_lab_plan(list_route(), replace(facts, starter=rollout.state())).slots[1].next
     for at in (1000., 1200., 1400.):
-        rollout.note_research_miss(first.lab_id, "Air_1", facts.account_id, at)
+        rollout.note_research_miss(first.lab_id, "Air_1", facts.account_id, facts.now - 2000. + at)
     second = evaluate_lab_plan(list_route(), replace(facts, starter=rollout.state())).slots[1].next
     assert second is not None and second.lab_id != first.lab_id
+    # Some days later the bot looks for it again.
+    later = replace(facts, starter=rollout.state(), now=facts.now + UNFINDABLE_SECONDS)
+    assert first.lab_id not in later.starter.blocked_labs(later.now)

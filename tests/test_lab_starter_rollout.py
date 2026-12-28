@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 import lab_catalog
-from lab_starter_rollout import (LabStarterRollout, RolloutError, StageRecord, StarterState,
+from lab_starter_rollout import (UNFINDABLE_SECONDS, LabStarterRollout, RolloutError, StageRecord, StarterState,
                                  price_matches, starter_gate)
 
 ATTACK = "labs.attack-speed"
@@ -98,6 +98,19 @@ def test_a_lab_without_catalog_prices_needs_review_before_it_is_rehearsed(tmp_pa
     assert "labs.super-tower-bonus" in state.blocked_labs()
     rollout.accept_lab("labs.super-tower-bonus")
     assert rollout.state().lab("labs.super-tower-bonus").status == "rehearsed"
+
+
+def test_an_unfindable_lab_gets_another_try_after_some_days(tmp_path: Path) -> None:
+    rollout = LabStarterRollout(tmp_path)
+    for at in (1000., 1200., 1400.):
+        rollout.note_research_miss(ATTACK, "Air_1", "acct-a", at)
+    soon, later = 1400. + UNFINDABLE_SECONDS - 1, 1400. + UNFINDABLE_SECONDS
+    gate = lambda now: starter_gate(rollout.state(), 2, ATTACK, "Air_1", "acct-a", direct_start=True, now=now).mode
+    assert (gate(None), gate(soon), gate(later)) == ("blocked", "blocked", "start")
+    # One more miss is enough to put it aside again.
+    rollout.note_research_miss(ATTACK, "Air_1", "acct-a", later)
+    assert rollout.state().lab(ATTACK).misses == (1200., 1400., later)
+    assert (gate(later + 600), gate(later + UNFINDABLE_SECONDS)) == ("blocked", "start")
 
 
 def test_three_spaced_misses_make_a_lab_unfindable_and_reset_clears_it(tmp_path: Path) -> None:
