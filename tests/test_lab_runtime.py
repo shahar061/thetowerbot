@@ -10,6 +10,7 @@ from unittest.mock import patch
 import pytest
 
 from lab_screen import read_slots
+import ocr
 from labs import LabsReading
 from tests.test_lab_screen import frame, recorded
 
@@ -97,6 +98,28 @@ def test_a_sped_up_lab_is_the_same_job_in_two_readings(tmp_path: Path, first: st
     assert job.confirmed and job.remaining_s == 497473 - 12
     if second:
         assert job.speed_multiplier == 3. and job.expected_finish == pytest.approx(1004. + (497473 - 12) / 3)
+
+
+def in_pieces(first: str, rest: str, gap: int) -> tuple[ocr.TextBox, ...]:
+    """The recorded page, with the first lab's countdown read as two texts."""
+    boxes = list(recorded("menu_labs_active"))
+    at = next(i for i, box in enumerate(boxes) if box.text.startswith("5d 18h"))
+    whole = boxes[at]
+    boxes[at:at + 1] = [replace(whole, text=first, rect=whole.rect._replace(w=40)),
+                        replace(whole, text=rest, rect=whole.rect._replace(x=whole.rect.x + 40 + gap, w=150))]
+    return tuple(boxes)
+
+
+def test_a_countdown_read_in_two_pieces_is_one_time() -> None:
+    reading = read_slots(frame("menu_labs_active"), in_pieces("5d", "18h 11m13s", 10), observed_at=1000.)
+    assert reading.strip_read()
+    assert (reading.jobs[0].remaining_s, reading.jobs[0].native_repeat) == (497473., "enabled")
+
+
+@pytest.mark.parametrize("first,rest,gap", [("5d", "18h 11m 13s", 200), ("18h", "5d 11m", 10), ("5d", "5d 18h", 10)])
+def test_two_times_that_do_not_belong_together_stay_unread(first: str, rest: str, gap: int) -> None:
+    reading = read_slots(frame("menu_labs_active"), in_pieces(first, rest, gap), observed_at=1000.)
+    assert reading.jobs[0].status == "unknown" and not reading.strip_read()
 
 
 def test_a_sudden_jump_of_the_countdown_is_not_the_same_reading(tmp_path: Path) -> None:

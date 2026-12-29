@@ -170,6 +170,34 @@ def _duration_seconds(text: str) -> float | None:
     return float(sum(int(number) * factors[unit.lower()] for number, unit in matches))
 
 
+def _join_times(boxes: Sequence[ocr.TextBox]) -> list[ocr.TextBox]:
+    """Put a countdown back together that OCR read in pieces: "1d" beside "6h 43m50s".
+
+    Pieces sit on one line, close together, and go on with a smaller unit.
+    """
+    joined: list[ocr.TextBox] = []
+    for box in sorted(boxes, key=lambda b: b.rect.x):
+        units = [unit.lower() for _, unit in _DURATION.findall(box.text)]
+        found = None
+        if _duration_seconds(box.text) is not None:
+            found = next((
+                index for index, left in enumerate(joined)
+                if _duration_seconds(left.text) is not None
+                and "dhms".index(_DURATION.findall(left.text)[-1][1].lower()) < "dhms".index(units[0])
+                and abs((left.rect.y + left.rect.h / 2) - (box.rect.y + box.rect.h / 2)) < min(left.rect.h, box.rect.h) / 2
+                and -left.rect.h / 2 <= box.rect.x - (left.rect.x + left.rect.w) <= left.rect.h), None)
+        if found is None:
+            joined.append(box)
+            continue
+        left = joined[found]
+        top = min(left.rect.y, box.rect.y)
+        joined[found] = ocr.TextBox(
+            f"{left.text} {box.text}", min(left.confidence, box.confidence),
+            left.rect._replace(y=top, w=max(left.rect.x + left.rect.w, box.rect.x + box.rect.w) - left.rect.x,
+                               h=max(left.rect.y + left.rect.h, box.rect.y + box.rect.h) - top))
+    return joined
+
+
 def _speed_up(heading: ocr.TextBox, boxes: Sequence[ocr.TextBox], width: int) -> float | None:
     """The speed-up in a card's heading row, such as 3x. None when it shows none."""
     middle = heading.rect.y + heading.rect.h / 2
@@ -290,8 +318,8 @@ def read_repeat_controls(screen: Image, boxes: tuple[ocr.TextBox, ...]) -> tuple
         heading = headings[0]
         bottom = min((items[0].rect.y for items in headers.values() if items[0].rect.y > heading.rect.y),
                      default=min(height, heading.rect.y + int(width * .4)))
-        within = [box for box in valid if heading.rect.y + heading.rect.h <= box.rect.y
-                  and box.rect.y + box.rect.h < bottom]
+        within = _join_times([box for box in valid if heading.rect.y + heading.rect.h <= box.rect.y
+                               and box.rect.y + box.rect.h < bottom])
         names = [box for box in within if _NAME_LEVEL.fullmatch(box.text.strip())]
         timers = [box for box in within if _duration_seconds(box.text) is not None]
         if (len(names) != 1 or len(timers) != 1 or _research_identity(names[0].text) is None
@@ -356,8 +384,8 @@ def read_slots(screen: Image, boxes: tuple[ocr.TextBox, ...], *,
         heading = headings[0]
         bottom = min((h.rect.y for group in headers.values() for h in group
                       if h.rect.y > heading.rect.y), default=height)
-        within = [b for b in valid if heading.rect.y + heading.rect.h <= b.rect.y
-                  and b.rect.y + b.rect.h < bottom]
+        within = _join_times([b for b in valid if heading.rect.y + heading.rect.h <= b.rect.y
+                               and b.rect.y + b.rect.h < bottom])
         rect = (0, heading.rect.y, width, bottom - heading.rect.y)
         unknown = LabJob(slot, None, "", None, None, None, "unknown", "unknown",
                          heading.confidence, rect)
@@ -491,8 +519,8 @@ def read_home(screen: Image, boxes: tuple[ocr.TextBox, ...]) -> LabHomeReading:
     next_slot = min((box.rect.y for box in boxes if _trusted(box)
                      and box.text.strip().lower() == "lab 2"
                      and box.rect.y > slot[0].rect.y), default=height * .37)
-    within = [box for box in boxes if slot[0].rect.y + slot[0].rect.h < box.rect.y
-              < next_slot and _trusted(box)]
+    within = _join_times([box for box in boxes if slot[0].rect.y + slot[0].rect.h < box.rect.y
+                           < next_slot and _trusted(box)])
     offline = [box for box in within if _normalized(box.text) == "LABOFFLINE"]
     jobs = [box for box in within if _NAME_LEVEL.fullmatch(box.text.strip())]
     if len(offline) == 1 and not jobs:
